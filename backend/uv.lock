@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 
 [options]
@@ -367,8 +367,8 @@ requires-dist = [
     { name = "asyncpg", specifier = "==0.32.0" },
     { name = "fastapi", specifier = "==0.162.2" },
     { name = "httptools", specifier = "==0.9.0" },
-    { name = "inator-backend-kit", extras = ["ntfy", "oidc", "photos", "push", "secrets"], specifier = "==2.35.1" },
-    { name = "inator-backend-kit", extras = ["ntfy", "oidc", "photos", "push", "secrets", "testing"], marker = "extra == 'dev'", specifier = "==2.35.1" },
+    { name = "inator-backend-kit", extras = ["ntfy", "oidc", "photos", "push", "secrets"], specifier = "==2.40.0" },
+    { name = "inator-backend-kit", extras = ["ntfy", "oidc", "photos", "push", "secrets", "testing"], marker = "extra == 'dev'", specifier = "==2.40.0" },
     { name = "pillow", specifier = "==13.0.0" },
     { name = "psycopg2-binary", specifier = "==2.9.13" },
     { name = "pytest", marker = "extra == 'dev'", specifier = "==9.2.0" },
@@ -566,7 +566,7 @@ wheels = [
 
 [[package]]
 name = "inator-backend-kit"
-version = "2.35.1"
+version = "2.40.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -577,9 +577,9 @@ dependencies = [
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3a/05/fa87476f4a67fc9f413e03c03243533cf65b054888b89558ce1013f2d2ad/inator_backend_kit-2.35.1.tar.gz", hash = "sha256:e2913ba96533fdfc0962958fa9dd96ac450cad09fdb37465263d5a577493c3fb", size = 1422930, upload-time = "2026-12-22T22:23:07.313Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/86/0a/f1dd4f417fd5d079c9980cf705000574b8f11f67c86017e0dd4eeb6f1cc9/inator_backend_kit-2.40.0.tar.gz", hash = "sha256:f43035c80df8ddddf661e0219682dd5941a63a4df41fddb671da27c1720e0bce", size = 1449281, upload-time = "2026-12-28T11:27:06.338Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/91/05/cf09d676aa587a9209f169aadf495dafefe3b78596d9abed27231a8d7dc1/inator_backend_kit-2.35.1-py3-none-any.whl", hash = "sha256:652c71312dbcb71b5c59f36f63dd94d73a20b11303f034f90934301e04863aaf", size = 720573, upload-time = "2026-12-22T22:23:05.893Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/99/62ae91ebca6ae42afdd97c2cbc182e3293eae0660403de043a67f13a4bad/inator_backend_kit-2.40.0-py3-none-any.whl", hash = "sha256:59fa639e865069c48917e3713c35cb3db5cf87aab7b8950a164727a08c601691", size = 730913, upload-time = "2026-12-28T11:27:04.388Z" },
 ]
 
 [package.optional-dependencies]

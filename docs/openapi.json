@@ -558,6 +558,26 @@
         "title": "AvatarSize",
         "type": "string"
       },
+      "BackchannelLogoutRefusedOut": {
+        "additionalProperties": false,
+        "description": "What the provider is told when its logout token is refused (the error\nJSON of OAuth 2.0, not the application's ``detail``).",
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "error_description": {
+            "title": "Error Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "error_description"
+        ],
+        "title": "BackchannelLogoutRefusedOut",
+        "type": "object"
+      },
       "BoxIn": {
         "additionalProperties": false,
         "description": "A rectangle in fractions of the upright image: 0, 0 is its top left.",
@@ -17309,7 +17329,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -17353,10 +17374,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -18519,7 +18540,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -18563,10 +18585,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -19485,7 +19507,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -19529,10 +19552,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -20322,7 +20345,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -20366,10 +20390,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -20729,7 +20753,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -20773,10 +20798,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -21267,7 +21292,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -21311,10 +21337,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -21351,9 +21377,23 @@
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationOkOut"
+                }
+              }
+            },
             "description": "The sessions the logout token names are ended"
           },
           "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackchannelLogoutRefusedOut"
+                }
+              }
+            },
             "description": "The logout token is refused (OAuth 2.0 error JSON)"
           },
           "422": {
@@ -21367,6 +21407,66 @@
             "description": "Validation Error"
           },
           "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BackchannelLogoutRefusedOut"
+                    },
+                    {
+                      "properties": {
+                        "detail": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "database_busy"
+                              ],
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "params": {
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "detail"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "The provider's keys could not be had; the provider may retry; The database is busy; retry after the Retry-After delay (database_busy)",
             "headers": {
               "Retry-After": {
@@ -22074,7 +22174,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -22118,10 +22219,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -22663,7 +22764,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -22707,10 +22809,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -23114,7 +23216,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -23158,10 +23261,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -23588,7 +23691,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -23632,10 +23736,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -23829,7 +23933,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -23873,10 +23978,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -24554,7 +24659,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -24598,10 +24704,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -26323,7 +26429,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -26367,10 +26474,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -27645,7 +27752,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -27689,10 +27797,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -28473,7 +28581,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -28517,10 +28626,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -29029,7 +29138,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -29073,10 +29183,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -30356,7 +30466,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -30400,10 +30511,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -30899,7 +31010,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -30943,10 +31055,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -32262,7 +32374,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -32306,10 +32419,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -33587,7 +33700,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -33631,10 +33745,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -34130,7 +34244,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -34174,10 +34289,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -35114,7 +35229,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -35158,10 +35274,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -36389,7 +36505,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -36433,10 +36550,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -38193,7 +38310,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -38237,10 +38355,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -38744,7 +38862,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -38788,10 +38907,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -39971,7 +40090,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -40015,10 +40135,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -41590,7 +41710,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -41634,10 +41755,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -41938,7 +42059,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -41982,10 +42104,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -43834,7 +43956,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -43878,10 +44001,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -44661,7 +44784,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -44705,10 +44829,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -45892,7 +46016,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -45936,10 +46061,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -47272,7 +47397,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -47316,10 +47442,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -48231,7 +48357,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -48275,10 +48402,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -49215,7 +49342,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -49259,10 +49387,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -51320,7 +51448,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -51364,10 +51493,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -52273,7 +52402,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -52317,10 +52447,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -52808,7 +52938,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -52852,10 +52983,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -54170,7 +54301,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -54214,10 +54346,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -55132,7 +55264,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -55176,10 +55309,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -55664,7 +55797,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -55708,10 +55842,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -56626,7 +56760,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -56670,10 +56805,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -57873,7 +58008,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -57917,10 +58053,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -58674,7 +58810,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -58718,10 +58855,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -58914,7 +59051,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -58958,10 +59096,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -60449,7 +60587,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -60493,10 +60632,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -61775,7 +61914,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -61819,10 +61959,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -62318,7 +62458,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -62362,10 +62503,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -62861,7 +63002,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -62905,10 +63047,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -63811,7 +63953,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -63855,10 +63998,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -64354,7 +64497,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -64398,10 +64542,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -65319,7 +65463,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -65363,10 +65508,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -65922,7 +66067,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -65966,10 +66112,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -66903,7 +67049,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -66947,10 +67094,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -68227,7 +68374,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -68271,10 +68419,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -69168,7 +69316,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -69212,10 +69361,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -69711,7 +69860,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -69755,10 +69905,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -71085,7 +71235,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -71129,10 +71280,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -71639,7 +71790,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -71683,10 +71835,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -71968,7 +72120,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -72012,10 +72165,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -72201,7 +72354,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -72245,10 +72399,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -73190,7 +73344,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -73234,10 +73389,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -74513,7 +74668,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -74557,10 +74713,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -75396,7 +75552,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -75440,10 +75597,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -76863,7 +77020,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -76907,10 +77065,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -78220,7 +78378,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -78264,10 +78423,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -79979,7 +80138,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -80023,10 +80183,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -82618,7 +82778,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -82662,10 +82823,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -83582,7 +83743,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -83626,10 +83788,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -84059,7 +84221,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -84103,10 +84266,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -84661,7 +84824,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -84705,10 +84869,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -85970,7 +86134,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -86014,10 +86179,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }
@@ -86961,7 +87126,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "database_busy"
+                            "database_busy",
+                            "request_capacity_busy"
                           ],
                           "type": "string"
                         },
@@ -87005,10 +87171,10 @@
                 }
               }
             },
-            "description": "The database is busy; retry after the Retry-After delay",
+            "description": "The database is busy; retry after the Retry-After delay; The server is busy with other large requests",
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before retrying",
+                "description": "Seconds to wait before trying again",
                 "schema": {
                   "type": "string"
                 }

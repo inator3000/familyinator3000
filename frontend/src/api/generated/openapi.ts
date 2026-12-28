@@ -2916,6 +2916,17 @@ export interface components {
          */
         AvatarSize: "small" | "medium" | "large";
         /**
+         * BackchannelLogoutRefusedOut
+         * @description What the provider is told when its logout token is refused (the error
+         *     JSON of OAuth 2.0, not the application's ``detail``).
+         */
+        BackchannelLogoutRefusedOut: {
+            /** Error */
+            error: string;
+            /** Error Description */
+            error_description: string;
+        };
+        /**
          * BoxIn
          * @description A rectangle in fractions of the upright image: 0, 0 is its top left.
          */
@@ -9506,10 +9517,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -9517,7 +9528,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -9983,10 +9994,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -9994,7 +10005,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -10353,10 +10364,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -10364,7 +10375,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -10678,10 +10689,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -10689,7 +10700,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -10823,10 +10834,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -10834,7 +10845,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -11056,10 +11067,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -11067,7 +11078,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -11094,14 +11105,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["OperationOkOut"];
+                };
             };
             /** @description The logout token is refused (OAuth 2.0 error JSON) */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BackchannelLogoutRefusedOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -11119,7 +11134,18 @@ export interface operations {
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BackchannelLogoutRefusedOut"] | {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
             };
         };
     };
@@ -11366,10 +11392,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -11377,7 +11403,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -11580,10 +11606,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -11591,7 +11617,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -11732,10 +11758,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -11743,7 +11769,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -11906,10 +11932,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -11917,7 +11943,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -12006,10 +12032,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -12017,7 +12043,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -12262,10 +12288,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -12273,7 +12299,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -12960,10 +12986,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -12971,7 +12997,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -13411,10 +13437,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -13422,7 +13448,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -13697,10 +13723,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -13708,7 +13734,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -13898,10 +13924,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -13909,7 +13935,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -14349,10 +14375,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -14360,7 +14386,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -14532,10 +14558,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -14543,7 +14569,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -14989,10 +15015,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -15000,7 +15026,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -15440,10 +15466,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -15451,7 +15477,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -15623,10 +15649,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -15634,7 +15660,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -15951,10 +15977,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -15962,7 +15988,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -16400,10 +16426,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -16411,7 +16437,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -17012,10 +17038,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -17023,7 +17049,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -17195,10 +17221,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -17206,7 +17232,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -17654,10 +17680,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -17665,7 +17691,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -18282,10 +18308,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -18293,7 +18319,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -18433,10 +18459,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -18444,7 +18470,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -18967,10 +18993,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -18978,7 +19004,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -19376,10 +19402,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -19387,7 +19413,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -19752,10 +19778,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -19763,7 +19789,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -20221,10 +20247,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -20232,7 +20258,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -20544,10 +20570,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -20555,7 +20581,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -20872,10 +20898,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -20883,7 +20909,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -21607,10 +21633,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -21618,7 +21644,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -21931,10 +21957,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -21942,7 +21968,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -22112,10 +22138,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -22123,7 +22149,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -22577,10 +22603,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -22588,7 +22614,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -22903,10 +22929,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -22914,7 +22940,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -23084,10 +23110,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -23095,7 +23121,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -23410,10 +23436,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -23421,7 +23447,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -23839,10 +23865,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -23850,7 +23876,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -24171,10 +24197,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -24182,7 +24208,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -24271,10 +24297,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -24282,7 +24308,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -24801,10 +24827,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -24812,7 +24838,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -25252,10 +25278,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -25263,7 +25289,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -25435,10 +25461,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -25446,7 +25472,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -25618,10 +25644,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -25629,7 +25655,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -25930,10 +25956,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -25941,7 +25967,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -26113,10 +26139,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -26124,7 +26150,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -26296,10 +26322,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -26307,7 +26333,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -26640,10 +26666,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -26651,7 +26677,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -26954,10 +26980,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -26965,7 +26991,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -27405,10 +27431,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -27416,7 +27442,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -27716,10 +27742,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -27727,7 +27753,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -27899,10 +27925,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -27910,7 +27936,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -28410,10 +28436,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -28421,7 +28447,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -28628,10 +28654,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -28639,7 +28665,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -28759,10 +28785,10 @@ export interface operations {
                     };
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -28770,7 +28796,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -28857,10 +28883,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -28868,7 +28894,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -29212,10 +29238,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -29223,7 +29249,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -29663,10 +29689,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -29674,7 +29700,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -29967,10 +29993,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -29978,7 +30004,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -30442,10 +30468,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -30453,7 +30479,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -30898,10 +30924,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -30909,7 +30935,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -31453,10 +31479,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -31464,7 +31490,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -32330,10 +32356,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -32341,7 +32367,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -32733,10 +32759,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -32744,7 +32770,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -33005,10 +33031,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -33016,7 +33042,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -33143,10 +33169,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -33154,7 +33180,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -33617,10 +33643,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -33628,7 +33654,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -33990,10 +34016,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The database is busy; retry after the Retry-After delay */
+            /** @description The database is busy; retry after the Retry-After delay; The server is busy with other large requests */
             503: {
                 headers: {
-                    /** @description Seconds to wait before retrying */
+                    /** @description Seconds to wait before trying again */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -34001,7 +34027,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "database_busy";
+                            code: "database_busy" | "request_capacity_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
