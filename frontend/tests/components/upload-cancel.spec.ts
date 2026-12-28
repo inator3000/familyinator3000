@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { transport, workspaceStore } from '../../src/api/client'
+import { onArchiveReadOnly, transport, workspaceStore } from '../../src/api/client'
 import { attachMissing } from '../../src/lib/imports'
 import { uploadFile } from '../../src/lib/media'
 
@@ -50,6 +50,30 @@ it.each(UPLOADS)('the upload of %s names the archive that is open', (_what, uplo
   vi.spyOn(workspaceStore, 'getActiveWorkspaceId').mockReturnValue('archive-2')
   void upload(new AbortController().signal).catch(() => {})
   expect(sent.map((request) => request.headers['X-Workspace-ID'])).toEqual(['archive-2'])
+})
+
+// The import that refused it runs in the archive the file was sent to, not in the one
+// switched to meanwhile.
+it.each([
+  ['is said', 'archive-1', 1],
+  ['is not said of the archive switched to meanwhile', 'archive-2', 0],
+] as const)('that an import refused an upload %s', async (_what, openThen, times) => {
+  const said = vi.fn()
+  onArchiveReadOnly(said)
+  const open = vi.spyOn(workspaceStore, 'getActiveWorkspaceId').mockReturnValue('archive-1')
+  for (const [, upload] of UPLOADS) {
+    said.mockClear()
+    sent = []
+    open.mockReturnValue('archive-1')
+    const outcome = upload(new AbortController().signal).catch((error: unknown) => error)
+    open.mockReturnValue(openThen)
+    sent[0]!.status = 409
+    sent[0]!.responseText = JSON.stringify({ detail: { code: 'import.in_progress', message: '' } })
+    sent[0]!.onload()
+    expect(await outcome).toMatchObject({ status: 409, code: 'import.in_progress' })
+    expect(said).toHaveBeenCalledTimes(times)
+  }
+  onArchiveReadOnly(null)
 })
 
 describe.each(UPLOADS)('cancelling the upload of %s', (_what, upload) => {
