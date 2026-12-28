@@ -1,7 +1,7 @@
 import { usePolling } from '@inator3000/ui-kit/v2'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { api, onArchiveReadOnly } from '../api/client'
+import { api, onArchiveReadOnly, workspaceStore } from '../api/client'
 import type { ImportActivity } from '../api/contracts'
 
 /** How often the state is read while an import or undo runs, and at most when idle. */
@@ -13,6 +13,7 @@ const IDLE_CHECK_MS = 15_000
  * read-only, so every page says so and its edit actions are off. It is read when the app
  * opens and on a page change (at most every `IDLE_CHECK_MS`), polled while a job runs, and
  * read at once when a write answers 409 `import.in_progress` or the import flow starts one.
+ * What is known belongs to one archive: a switch to another asks at once.
  */
 export const useArchiveImportStore = defineStore('archiveImport', () => {
   const activity = ref<ImportActivity | null>(null)
@@ -27,14 +28,21 @@ export const useArchiveImportStore = defineStore('archiveImport', () => {
   })
 
   let checkedAt = 0
+  let checkedArchive = workspaceStore.activeWorkspaceId
 
   async function read(): Promise<void> {
     checkedAt = Date.now()
+    const archive = workspaceStore.activeWorkspaceId
+    checkedArchive = archive
+    const switched = () => workspaceStore.activeWorkspaceId !== archive
     try {
-      activity.value = await api.importActivity()
+      const answer = await api.importActivity()
+      if (!switched()) activity.value = answer
     } catch {
       // Unknown: keep what was known; a running job is asked again at the next tick.
     }
+    // Switched while it was asked: `check` could not ask then (one request at a time).
+    if (switched() && workspaceStore.activeWorkspaceId !== null) await read()
   }
 
   // Polled while a job runs, not in a hidden tab (read at once when it shows again).
@@ -49,8 +57,10 @@ export const useArchiveImportStore = defineStore('archiveImport', () => {
     return polling.refresh()
   }
 
-  /** On a page change: read it unless it is being polled or was read a moment ago. */
+  /** On a page change or a switch of archives: read it unless it is being polled or was
+   * read a moment ago for this archive. */
   function check(): Promise<void> {
+    if (checkedArchive !== workspaceStore.activeWorkspaceId) reset()
     if (active.value || Date.now() - checkedAt < IDLE_CHECK_MS) return Promise.resolve()
     return refresh()
   }
@@ -66,6 +76,7 @@ export const useArchiveImportStore = defineStore('archiveImport', () => {
   function reset() {
     activity.value = null
     checkedAt = 0
+    checkedArchive = workspaceStore.activeWorkspaceId
   }
 
   onArchiveReadOnly(foundReadOnly)

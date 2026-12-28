@@ -14,6 +14,8 @@ const server = vi.hoisted(() => ({
     unknown
   >,
   sourceWrites: 0,
+  /** Set to hold the answers about an import back until it settles. */
+  hold: null as Promise<void> | null,
 }))
 // The real API client runs; only the network under it is replaced.
 vi.hoisted(() => {
@@ -22,18 +24,23 @@ vi.hoisted(() => {
 
 import App from '../../src/App.vue'
 import { useArchiveImportStore } from '../../src/stores/archiveImport'
+import { useAuthStore } from '../../src/stores/auth'
 import SourcesView from '../../src/views/sources/SourcesView.vue'
 import { signInAs } from '../support/signIn'
 
+const OTHER = '019f0000-0000-7000-8000-0000000000w2'
 const SENTENCE = 'Import in progress — editing resumes when it finishes'
 
-function respond(input: unknown, init?: RequestInit): Response {
+function respond(input: unknown, init?: RequestInit): Response | Promise<Response> {
   const url = new URL(
     String(input instanceof Request ? input.url : input),
     'https://family.example.test',
   )
   const method = (input instanceof Request ? input.method : init?.method) ?? 'GET'
-  if (url.pathname === '/api/imports/active') return Response.json(server.activity)
+  if (url.pathname === '/api/imports/active') {
+    const answer = Response.json(server.activity)
+    return server.hold ? server.hold.then(() => answer) : answer
+  }
   if (url.pathname === '/api/sources' && method === 'POST') {
     server.sourceWrites += 1
     return Response.json(
@@ -52,6 +59,7 @@ afterEach(() => {
   document.body.innerHTML = ''
   server.activity = { active: false, job: null, import_id: null, done: 0, total: 0 }
   server.sourceWrites = 0
+  server.hold = null
 })
 
 async function openSources() {
@@ -64,7 +72,9 @@ async function openSources() {
     ],
   })
   await router.push('/sources')
-  signInAs('owner')
+  signInAs('owner', [OTHER])
+  // The active archive outlives a test: each starts in the first one.
+  useAuthStore().setActiveWorkspace(String(useAuthStore().user?.default_workspace_id))
   wrapper = mount(App, { attachTo: document.body, global: { plugins: [router] } })
   await flushPromises()
 }
@@ -129,5 +139,49 @@ describe('the archive while an import runs', () => {
     expect(document.body.textContent?.split(SENTENCE).length).toBe(3)
     expect(document.body.querySelector('.app-import-notice')?.textContent).toContain(SENTENCE)
     expect(document.body.textContent).toContain('10% · 5 of 50 records')
+  })
+
+  const IMPORTING = { active: true, job: 'import', import_id: 'j1', done: 5, total: 50 }
+  const IDLE = { active: false, job: null, import_id: null, done: 0, total: 0 }
+  const notice = () => document.body.querySelector('.app-import-notice')
+
+  for (const [name, here, there] of [
+    ['appears at once in an archive that is importing', IDLE, IMPORTING],
+    ['is gone at once in an archive that is not', IMPORTING, IDLE],
+  ] as const) {
+    it(`the notice ${name} after a switch to it on the same page`, async () => {
+      server.activity = here
+      await openSources()
+      expect(notice() !== null).toBe(here.active)
+
+      server.activity = there
+      useAuthStore().setActiveWorkspace(OTHER)
+      expect(useAuthStore().activeWorkspaceId).toBe(OTHER)
+      await flushPromises()
+
+      expect(notice() !== null).toBe(there.active)
+      expect(addSourceButtons().length).toBeGreaterThan(0)
+      expect(addSourceButtons().every((button) => button.disabled === there.active)).toBe(true)
+    })
+  }
+
+  it('an answer that comes after the switch does not speak for the new archive', async () => {
+    await openSources()
+    let answer = () => {}
+    server.hold = new Promise((resolve) => {
+      answer = resolve
+    })
+    server.activity = IMPORTING
+    void useArchiveImportStore().refresh()
+    await flushPromises()
+
+    useAuthStore().setActiveWorkspace(OTHER)
+    server.hold = null
+    server.activity = IDLE
+    answer()
+    await flushPromises()
+
+    expect(notice()).toBeNull()
+    expect(addSourceButtons().every((button) => !button.disabled)).toBe(true)
   })
 })
