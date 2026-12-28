@@ -6,7 +6,9 @@ limit, the disk reserve; then the read transaction is closed), streams it
 to disk outside any transaction, then reads it for the preview. The kit
 caps the body at the ASGI boundary (``request_body_limit``), and
 ``stream_request_body`` tells it that only a little of the body is in
-memory, so other uploads do not wait for an import.
+memory, so other uploads do not wait for an import. What a request reads
+back from the file on disk is bounded apart: one preview (``read_slot``) and
+the files of one ZIP (``files_slot``) at a time.
 """
 
 from __future__ import annotations

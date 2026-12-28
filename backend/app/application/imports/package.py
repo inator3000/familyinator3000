@@ -60,19 +60,35 @@ def limits_from(limits: ImportLimits) -> PackageLimits:
     )
 
 
-_SLOTS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+_READ_SLOTS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+_FILES_SLOTS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def _slot_of(slots: weakref.WeakKeyDictionary) -> anyio.Lock:
+    """The lock of this process (one per event loop)."""
+
+    loop = asyncio.get_running_loop()
+    slot = slots.get(loop)
+    if slot is None:
+        slot = slots[loop] = anyio.Lock()
+    return slot
 
 
 @asynccontextmanager
 async def read_slot() -> AsyncIterator[None]:
     """One parse at a time per process: a parsed file is held until its
-    preview is stored or its import ends (a lock per event loop)."""
+    preview is stored or its import ends."""
 
-    loop = asyncio.get_running_loop()
-    slot = _SLOTS.get(loop)
-    if slot is None:
-        slot = _SLOTS[loop] = anyio.Lock()
-    async with slot:
+    async with _slot_of(_READ_SLOTS):
+        yield
+
+
+@asynccontextmanager
+async def files_slot() -> AsyncIterator[None]:
+    """The files of one ZIP at a time per process are held in memory. Apart
+    from ``read_slot``, which a running import keeps until its end."""
+
+    async with _slot_of(_FILES_SLOTS):
         yield
 
 

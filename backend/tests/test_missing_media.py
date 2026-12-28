@@ -7,10 +7,14 @@ from __future__ import annotations
 
 import json
 
+import anyio
 import pytest
 
+from app.application.imports import attach as attaching
+from app.application.imports import package as packages
+from tests.app_http import app_request_raw
 from tests.family_support import member
-from tests.gedcom_support import imported, lines, photo
+from tests.gedcom_support import imported, lines, photo, zipped
 
 pytestmark = pytest.mark.asyncio
 
@@ -128,3 +132,56 @@ async def test_another_workspace_cannot_forget_the_missing_files(owner, api_data
     assert await stranger.ok("DELETE", "/api/missing-media") == {"deleted": 0}
 
     assert (await missing(owner))["total"] == 3
+
+
+async def test_two_zips_at_once_hold_the_files_of_one_in_memory(
+    owner, api_database, stores, monkeypatch
+):
+    other = await member(api_database, "another")
+    for each in (owner, other):
+        await imported(each, api_database, stores, family_with_missing_files())
+    files = {
+        name: photo(200, 200)
+        for name in ("taras.jpg", "photos/birth-record.jpg", "photos/parish-page.jpg")
+    }
+    held = most = 0
+    read, attach_read = packages.Package.read, attaching._attach
+
+    def counted_read(package, *args) -> bytes:
+        nonlocal held, most
+        data = read(package, *args)
+        held += len(data)
+        most = max(most, held)
+        return data
+
+    async def counted_attach(pairs, *args):
+        nonlocal held
+        # Time for the other request to read its own files, if it may.
+        await anyio.sleep(0.2)
+        try:
+            return await attach_read(pairs, *args)
+        finally:
+            held -= sum(len(data) for _entries, _name, data in pairs)
+
+    monkeypatch.setattr(packages.Package, "read", counted_read)
+    monkeypatch.setattr(attaching, "_attach", counted_attach)
+    answers = []
+
+    async def send_zip(each) -> None:
+        status, _headers, raw = await app_request_raw(
+            "POST",
+            "/api/missing-media/zip",
+            body=zipped(files),
+            content_type="application/zip",
+            headers={"authorization": f"Bearer {each.token}"},
+            client_host=each.host,
+        )
+        answers.append((status, json.loads(raw)["attached"]))
+
+    with anyio.fail_after(30):
+        async with anyio.create_task_group() as group:
+            group.start_soon(send_zip, owner)
+            group.start_soon(send_zip, other)
+
+    assert answers == [(200, 3), (200, 3)]
+    assert most == sum(len(data) for data in files.values())

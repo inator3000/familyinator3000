@@ -17,6 +17,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from uuid import UUID
+from zipfile import ZipInfo
 
 import anyio
 from inator_backend_kit import close_clean_read_transaction, uuid7
@@ -42,7 +43,7 @@ from app.ports.persistence import UnitOfWorkFactory
 from db.models import GedcomRecord, Media, MediaLink, MissingMedia, Portrait, utc_now
 
 NO_PART = UUID(int=0)
-# Files of a ZIP held in memory until their commit.
+# Files of a ZIP held in memory until their commit, for one ZIP at a time (``files_slot``).
 ZIP_CHUNK = 5
 
 
@@ -544,6 +545,32 @@ async def _known_paths(db: AsyncSession, workspace_id: UUID, entries: list[Entry
     return [path for (data,) in rows if (path := (data or {}).get("path"))]
 
 
+async def _attach_members(
+    package: packages.Package,
+    chunk: list[tuple[list[Entry], ZipInfo]],
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+    store_: FileStore,
+    limits: FileLimits,
+) -> Attached:
+    """Read these members and attach them. A function of its own: what it read is let go
+    before the next chunk waits for the slot."""
+
+    done = Attached()
+    pairs = []
+    async with packages.files_slot():
+        for entries, member in chunk:
+            try:
+                data = await anyio.to_thread.run_sync(package.read, member, limits.max_bytes)
+            except packages.MemberUnreadable:
+                done.refused.append(member.filename)
+                continue
+            pairs.append((entries, member.filename, data))
+        done.add(await _attach(pairs, workspace, db, uow_factory, store_, limits))
+    return done
+
+
 async def attach_zip(
     path: Path,
     workspace: OperationContext,
@@ -574,17 +601,12 @@ async def attach_zip(
         done = Attached()
         names = [*sorted(wanted), *(member.filename for member in package.undecided)]
         for start in range(0, len(names), ZIP_CHUNK):
-            pairs = []
-            for member_name in names[start : start + ZIP_CHUNK]:
-                try:
-                    data = await anyio.to_thread.run_sync(
-                        package.read, members[member_name], limits.max_bytes
-                    )
-                except packages.MemberUnreadable:
-                    done.refused.append(member_name)
-                    continue
-                pairs.append((wanted.get(member_name, []), member_name, data))
-            done.add(await _attach(pairs, workspace, db, uow_factory, store_, limits))
+            chunk = [
+                (wanted.get(name, []), members[name]) for name in names[start : start + ZIP_CHUNK]
+            ]
+            done.add(
+                await _attach_members(package, chunk, workspace, db, uow_factory, store_, limits)
+            )
         return done.out()
     finally:
         package.close()
