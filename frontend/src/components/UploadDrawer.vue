@@ -16,6 +16,7 @@ import type { MediaKind, MediaRecord } from '../api/contracts'
 import {
   ACCEPT,
   formatBytes,
+  FORMATS,
   KIND_LABELS,
   stillAtDestination,
   uploadDestination,
@@ -140,7 +141,9 @@ async function run() {
           stopWaiting(row.destination)
         } else {
           row.message =
-            error instanceof DOMException ? 'Stopped' : uploadFailureMessage(error as UploadFailure)
+            error instanceof DOMException
+              ? 'Stopped'
+              : uploadFailureMessage(error as UploadFailure, row.kind)
         }
       }
     }
@@ -191,11 +194,7 @@ function percent(row: Row) {
         multiple
         title="Choose files or drop them here"
         active-title="Drop to upload"
-        :hint="
-          kind === 'photo'
-            ? 'JPEG, PNG, WebP or AVIF, up to 25 MB each'
-            : 'JPEG, PNG, WebP, AVIF or PDF, up to 25 MB each'
-        "
+        :hint="FORMATS[kind]"
       />
       <ul v-if="rows.length" class="fam-upload__rows" aria-label="Uploads">
         <li

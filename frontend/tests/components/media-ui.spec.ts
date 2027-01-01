@@ -270,7 +270,24 @@ describe('the upload drawer', () => {
     globalThis.XMLHttpRequest = original
   })
 
-  it('says why one file was refused and goes on with the next', async () => {
+  it.each(['photo', 'scan', 'document'] as const)(
+    'describes what a %s accepts without promising a fixed size',
+    async (kind) => {
+      wrapper = mount(UploadDrawer, { props: { show: true, kind }, attachTo: document.body })
+      await flushPromises()
+      const dialog = document.body.querySelector('dialog[open]')!
+      const hint = dialog.textContent!
+      expect(hint).toContain('JPEG')
+      expect(hint.includes('PDF')).toBe(kind !== 'photo')
+      expect(/plain .*text/i.test(hint)).toBe(kind === 'document')
+      expect(
+        dialog.querySelector<HTMLInputElement>('input[type=file]')!.accept.includes('text/plain'),
+      ).toBe(kind === 'document')
+      expect(hint).not.toMatch(/\d+\s*MB/i)
+    },
+  )
+
+  it.each(['photo', 'document'] as const)('explains a refused %s and continues', async (kind) => {
     const statuses = [422, 201]
     const forms: FormData[] = []
     class FakeXhr {
@@ -295,7 +312,7 @@ describe('the upload drawer', () => {
     }
     globalThis.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest
     wrapper = mount(UploadDrawer, {
-      props: { show: true, target: { person_id: MYKOLA } },
+      props: { show: true, kind, target: { person_id: MYKOLA } },
       attachTo: document.body,
     })
     await flushPromises()
@@ -313,7 +330,9 @@ describe('the upload drawer', () => {
       'wedding.jpg',
     ])
     expect(forms.every((form) => form.get('person_id') === MYKOLA)).toBe(true)
-    expect(document.body.textContent).toContain('Not a file the archive takes')
+    const refusal = document.body.querySelector('[aria-label="Uploads"]')!.textContent!
+    expect(refusal).toContain('Not a file the archive takes')
+    expect(/plain .*text/i.test(refusal)).toBe(kind === 'document')
     expect(wrapper.emitted('uploaded')).toHaveLength(1)
     expect(document.body.textContent).toContain('1 stored')
     for (const label of ['Stored', 'Refused']) {

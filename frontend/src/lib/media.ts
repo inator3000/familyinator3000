@@ -25,6 +25,11 @@ export const ACCEPT: Record<MediaKind, string> = {
   scan: `${PHOTO_ACCEPT},application/pdf`,
   document: `${PHOTO_ACCEPT},application/pdf,text/plain`,
 }
+export const FORMATS: Record<MediaKind, string> = {
+  photo: 'JPEG, PNG, WebP or AVIF',
+  scan: 'JPEG, PNG, WebP, AVIF or PDF',
+  document: 'JPEG, PNG, WebP, AVIF, PDF or plain UTF-8 text',
+}
 export const KIND_LABELS: Record<MediaKind, string> = {
   photo: 'Photo',
   scan: 'Scan',
@@ -45,7 +50,6 @@ export interface UploadFailure {
 }
 
 const FAILURES: Record<string, string> = {
-  'file.unsupported_type': 'Not a file the archive takes (JPEG, PNG, WebP, AVIF or PDF)',
   'file.too_large': 'Larger than the archive takes',
   'file.too_many': 'Too many files at once',
   'media.limit_reached': 'The archive holds as many photos as it may',
@@ -53,7 +57,10 @@ const FAILURES: Record<string, string> = {
 }
 
 /** What a failed upload says to the person who sent it. */
-export function uploadFailureMessage(failure: UploadFailure): string {
+export function uploadFailureMessage(failure: UploadFailure, kind: MediaKind = 'photo'): string {
+  if (failure.code === 'file.unsupported_type') {
+    return `Not a file the archive takes (${FORMATS[kind]})`
+  }
   if (FAILURES[failure.code]) return FAILURES[failure.code]!
   if (failure.status === 413) return FAILURES['file.too_large']!
   if (failure.status === 0) return 'Could not reach the server'

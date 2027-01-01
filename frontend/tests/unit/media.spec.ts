@@ -81,6 +81,12 @@ describe('deleting a media item', () => {
 })
 
 describe('upload answers in words', () => {
+  it('includes plain text in the alternatives for a refused document, not a scan', () => {
+    const refused = { status: 422, code: 'file.unsupported_type', message: '' }
+    expect(uploadFailureMessage(refused, 'document')).toMatch(/plain .*text/i)
+    expect(uploadFailureMessage(refused, 'scan')).not.toMatch(/plain .*text/i)
+  })
+
   it("says why a file was refused, the proxy's bare 413 too", () => {
     expect(
       uploadFailureMessage({ status: 422, code: 'file.unsupported_type', message: 'x' }),
