@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => {
 })
 
 import { FileDropzone, Modal } from '@inator3000/ui-kit/v2'
+import { uploadToken } from '../support/uploadToken'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import type { MediaSummary, PlaceMerged, PlaceRecord } from '../../src/api/contracts'
 import MediaViewer from '../../src/components/MediaViewer.vue'
@@ -142,7 +143,7 @@ describe('Place page', () => {
     })
     setActivePinia(createPinia())
     signInAs('owner')
-    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+    setTokensFromResponse({ access_token: uploadToken() })
     router = createRouter({
       history: createMemoryHistory(),
       routes: [

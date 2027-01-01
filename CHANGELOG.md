@@ -6,6 +6,7 @@
 
 **What you will notice**
 
+- Switching archives or signing in again stops queued uploads with a warning. The document picker now lists plain text, and the upload hints no longer promise a fixed size limit.
 - Dates can be typed the way people write them, such as `March 12, 1960` or `c. 1930`. A date that can mean two days is refused, with both named.
 - Merging two people or two places shows what stays and what is dropped before anything changes, and a merged place keeps its note, its coordinates and its old links.
 - The browser's Back, and Android's back gesture, close an open form and ask before they drop what you typed.
