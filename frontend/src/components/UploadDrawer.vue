@@ -2,6 +2,7 @@
 import {
   Icon,
   useDiscardGuard,
+  useToast,
   FileDropzone,
   Field,
   ModalFooter,
@@ -16,6 +17,9 @@ import {
   ACCEPT,
   formatBytes,
   KIND_LABELS,
+  stillAtDestination,
+  uploadDestination,
+  UploadDestinationChanged,
   type UploadFailure,
   type UploadTarget,
   uploadFailureMessage,
@@ -53,6 +57,7 @@ interface Row {
   file: File
   kind: MediaKind
   /** Fixed when the file is picked: a batch outlives a change of the page it started on. */
+  destination: ReturnType<typeof uploadDestination>
   target: UploadTarget | undefined
   placeId: string | null
   state: 'waiting' | 'sending' | 'done' | 'failed'
@@ -61,7 +66,7 @@ interface Row {
 }
 
 const kind = ref<MediaKind>(props.kind)
-const picked = ref<File[]>([])
+const toast = useToast()
 const rows = ref<Row[]>([])
 let next = 0
 let running = false
@@ -88,11 +93,13 @@ const doneCount = computed(() => rows.value.filter((row) => row.state === 'done'
 // is open that asks the browser.
 useDiscardGuard({ dirty: () => sending.value || pending.value > 0 })
 
-watch(picked, (files) => {
+function enqueue(files: File[]) {
   if (!files.length) return
+  const destination = uploadDestination()
   for (const file of files) {
     rows.value.push({
       key: next++,
+      destination,
       file,
       kind: kind.value,
       target: props.target ? { ...props.target } : undefined,
@@ -102,9 +109,8 @@ watch(picked, (files) => {
       message: '',
     })
   }
-  picked.value = []
   void run()
-})
+}
 
 async function run() {
   if (running) return
@@ -121,14 +127,21 @@ async function run() {
           { kind: row.kind, target: row.target, placeId: row.placeId },
           (fraction) => (row.progress = fraction),
           controller.current.signal,
+          row.destination,
         )
         row.state = 'done'
         row.progress = 1
-        emit('uploaded', media)
+        if (stillAtDestination(row.destination)) emit('uploaded', media)
       } catch (error) {
         row.state = 'failed'
-        row.message =
-          error instanceof DOMException ? 'Stopped' : uploadFailureMessage(error as UploadFailure)
+        if (error instanceof UploadDestinationChanged) {
+          toast.warning(error.message)
+          row.message = error.message
+          stopWaiting(row.destination)
+        } else {
+          row.message =
+            error instanceof DOMException ? 'Stopped' : uploadFailureMessage(error as UploadFailure)
+        }
       }
     }
   } finally {
@@ -137,13 +150,17 @@ async function run() {
   }
 }
 
-function stop() {
+function stopWaiting(batch?: Row['destination']) {
   for (const row of rows.value) {
-    if (row.state === 'waiting') {
+    if (row.state === 'waiting' && (!batch || row.destination === batch)) {
       row.state = 'failed'
       row.message = 'Stopped'
     }
   }
+}
+
+function stop() {
+  stopWaiting()
   controller.current?.abort()
 }
 
@@ -168,7 +185,8 @@ function percent(row: Row) {
       </Field>
       <FileDropzone
         v-if="!isDemo"
-        v-model="picked"
+        :model-value="[]"
+        @update:model-value="enqueue"
         :accept="ACCEPT[kind]"
         multiple
         title="Choose files or drop them here"

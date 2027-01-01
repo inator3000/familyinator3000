@@ -61,6 +61,45 @@ export function uploadFailureMessage(failure: UploadFailure): string {
   return failure.message || 'Could not be uploaded'
 }
 
+// Browser access tokens rotate on refresh. Compare the stable member and
+// session claims only for continuity; the server still authenticates the token.
+function sessionKey(token: string | null) {
+  const payload = token?.split('.')[1]
+  if (!payload) return null
+  try {
+    const { sub, sid } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+    if (typeof sub === 'string' && sub && typeof sid === 'string' && sid) {
+      return JSON.stringify([sub, sid])
+    }
+  } catch {
+    // Without both identifiers a refresh cannot be distinguished from a new login.
+  }
+  return null
+}
+
+export function uploadDestination() {
+  return {
+    archive: workspaceStore.getActiveWorkspaceId(),
+    session: sessionKey(transport.getAccessToken()),
+  }
+}
+type UploadDestination = ReturnType<typeof uploadDestination>
+
+export function stillAtDestination(picked: UploadDestination, current = uploadDestination()) {
+  return (
+    !!picked.archive &&
+    !!picked.session &&
+    picked.archive === current.archive &&
+    picked.session === current.session
+  )
+}
+
+export class UploadDestinationChanged extends Error {
+  constructor() {
+    super('Upload stopped. Check your archive and sign-in, then choose the remaining files again.')
+  }
+}
+
 /** What `send` came back with; `archive` is the one it was sent for. */
 export interface Answer {
   status: number
@@ -92,6 +131,7 @@ export function send(
   signal?: AbortSignal,
   url = '/api/media',
   contentType?: string,
+  destination?: UploadDestination,
 ): Promise<Answer> {
   return new Promise((resolve, reject) => {
     // Cancelled before this request, for instance while the session was refreshed.
@@ -103,8 +143,11 @@ export function send(
     request.open('POST', url)
     if (contentType) request.setRequestHeader('Content-Type', contentType)
     const token = transport.getAccessToken()
-    if (token) request.setRequestHeader('Authorization', `Bearer ${token}`)
     const archive = workspaceStore.getActiveWorkspaceId()
+    if (destination && !stillAtDestination(destination, { archive, session: sessionKey(token) })) {
+      throw new UploadDestinationChanged()
+    }
+    if (token) request.setRequestHeader('Authorization', `Bearer ${token}`)
     if (archive) request.setRequestHeader('X-Workspace-ID', String(archive))
     request.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total) onProgress(event.loaded / event.total)
@@ -127,6 +170,7 @@ export async function uploadFile(
   options: { kind: MediaKind; target?: UploadTarget; placeId?: string | null; title?: string },
   onProgress: (fraction: number) => void = () => {},
   signal?: AbortSignal,
+  destination = uploadDestination(),
 ): Promise<MediaRecord> {
   const build = () => {
     const form = new FormData()
@@ -139,9 +183,11 @@ export async function uploadFile(
     form.append('file', file, file.name)
     return form
   }
-  let answer = await send(build(), onProgress, signal)
-  if (answer.status === 401 && (await transport.refreshTokens())) {
-    answer = await send(build(), onProgress, signal)
+  const post = () => send(build(), onProgress, signal, '/api/media', undefined, destination)
+  let answer = await post()
+  if (answer.status === 401) {
+    if (!stillAtDestination(destination)) throw new UploadDestinationChanged()
+    if (await transport.refreshTokens()) answer = await post()
   }
   if (answer.status === 201) return (JSON.parse(answer.text) as MediaUploaded).items[0]!
   throw failureOf(answer)

@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { setTokensFromResponse, transport } from '../../src/api/client'
+import { uploadToken } from '../support/uploadToken'
+import { setTokensFromResponse, transport, workspaceStore } from '../../src/api/client'
 import {
   boxToSquare,
   deleteConsequences,
@@ -124,11 +125,14 @@ class FakeXhr {
 
 describe('uploadFile', () => {
   const original = globalThis.XMLHttpRequest
+  const oldToken = uploadToken()
+  const newToken = uploadToken('session-one', 'member', 2)
   beforeEach(() => {
     FakeXhr.answers = []
     FakeXhr.sent = []
+    vi.spyOn(workspaceStore, 'getActiveWorkspaceId').mockReturnValue('desk')
     globalThis.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest
-    setTokensFromResponse({ access_token: 'old-token' })
+    setTokensFromResponse({ access_token: oldToken })
   })
   afterEach(() => {
     globalThis.XMLHttpRequest = original
@@ -147,7 +151,7 @@ describe('uploadFile', () => {
     expect(media.id).toBe('m1')
     expect(progress).toEqual([0.5])
     const { headers, form } = FakeXhr.sent[0]!
-    expect(headers.Authorization).toBe('Bearer old-token')
+    expect(headers.Authorization).toBe(`Bearer ${oldToken}`)
     expect(form.get('kind')).toBe('scan')
     expect(form.get('source_id')).toBe('S1')
     expect((form.get('file') as File).name).toBe('page.pdf')
@@ -159,14 +163,14 @@ describe('uploadFile', () => {
       { status: 201, body: { items: [{ id: 'm2' }] } },
     )
     vi.spyOn(transport, 'refreshTokens').mockImplementation(async () => {
-      setTokensFromResponse({ access_token: 'new-token' })
+      setTokensFromResponse({ access_token: newToken })
       return true
     })
     const media = await uploadFile(new File(['x'], 'a.jpg'), { kind: 'photo' })
     expect(media.id).toBe('m2')
     expect(FakeXhr.sent.map((item) => item.headers.Authorization)).toEqual([
-      'Bearer old-token',
-      'Bearer new-token',
+      `Bearer ${oldToken}`,
+      `Bearer ${newToken}`,
     ])
   })
 

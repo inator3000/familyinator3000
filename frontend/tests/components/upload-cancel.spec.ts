@@ -1,4 +1,7 @@
-import { flushPromises } from '@vue/test-utils'
+import { clearToasts, FileDropzone, Toaster } from '@inator3000/ui-kit/v2'
+import UploadDrawer from '../../src/components/UploadDrawer.vue'
+import { uploadToken } from '../support/uploadToken'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { onArchiveReadOnly, transport, workspaceStore } from '../../src/api/client'
 import { attachMissing } from '../../src/lib/imports'
@@ -39,10 +42,103 @@ const UPLOADS = [
 beforeEach(() => {
   sent = []
   vi.stubGlobal('XMLHttpRequest', FakeRequest)
+  vi.spyOn(workspaceStore, 'getActiveWorkspaceId').mockReturnValue('desk')
+  vi.spyOn(transport, 'getAccessToken').mockReturnValue(uploadToken())
 })
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('the destination picked for an upload', () => {
+  let drawer: ReturnType<typeof mount>
+  let toaster: ReturnType<typeof mount>
+  beforeEach(async () => {
+    toaster = mount(Toaster, { attachTo: document.body })
+    drawer = mount(UploadDrawer, { attachTo: document.body, props: { show: true } })
+    await flushPromises()
+  })
+  afterEach(() => {
+    if (drawer.exists()) drawer.unmount()
+    toaster.unmount()
+    clearToasts()
+  })
+
+  function answer(status: number) {
+    sent[0]!.status = status
+    sent[0]!.responseText = JSON.stringify({ items: [{ id: 'one' }] })
+    sent[0]!.onload()
+  }
+
+  it.each([
+    ['archive', () => vi.mocked(workspaceStore.getActiveWorkspaceId).mockReturnValue('club')],
+    ['session', () => vi.mocked(transport.getAccessToken).mockReturnValue(uploadToken('other'))],
+    [
+      'account',
+      () =>
+        vi.mocked(transport.getAccessToken).mockReturnValue(uploadToken('session-one', 'other')),
+    ],
+  ] as const)('does not send queued files after a change of %s', async (_, change) => {
+    drawer.findComponent(FileDropzone).vm.$emit('update:modelValue', [photo(), photo(), photo()])
+    await flushPromises()
+    expect(sent.map((request) => request.headers['X-Workspace-ID'])).toEqual(['desk'])
+    await drawer.setProps({ show: false })
+    drawer.unmount()
+    change()
+    answer(201)
+    await flushPromises()
+    expect(sent).toHaveLength(1)
+    expect(document.body.textContent).toContain('Upload stopped')
+  })
+
+  it.each(['archive', 'session'])('does not start without an identifiable %s', async (what) => {
+    if (what === 'archive') vi.mocked(workspaceStore.getActiveWorkspaceId).mockReturnValue(null)
+    else vi.mocked(transport.getAccessToken).mockReturnValue('unknown')
+    drawer.findComponent(FileDropzone).vm.$emit('update:modelValue', [photo()])
+    await flushPromises()
+    expect(sent).toHaveLength(0)
+    expect(document.body.textContent).toContain('Upload stopped')
+  })
+
+  it('does not report a stored photo to the newly open archive', async () => {
+    drawer.findComponent(FileDropzone).vm.$emit('update:modelValue', [photo()])
+    await flushPromises()
+    vi.mocked(workspaceStore.getActiveWorkspaceId).mockReturnValue('club')
+    answer(201)
+    await flushPromises()
+    expect(drawer.emitted('uploaded')).toBeUndefined()
+  })
+
+  it.each(['archive', 'session'])(
+    'does not retry if the %s changes during refresh',
+    async (what) => {
+      const refresh = Promise.withResolvers<boolean>()
+      vi.spyOn(transport, 'refreshTokens').mockReturnValue(refresh.promise)
+      drawer.findComponent(FileDropzone).vm.$emit('update:modelValue', [photo(), photo()])
+      await flushPromises()
+      answer(401)
+      await flushPromises()
+      expect(transport.refreshTokens).toHaveBeenCalledOnce()
+      if (what === 'archive') vi.mocked(workspaceStore.getActiveWorkspaceId).mockReturnValue('club')
+      else vi.mocked(transport.getAccessToken).mockReturnValue(uploadToken('other'))
+      refresh.resolve(true)
+      await flushPromises()
+      expect(sent).toHaveLength(1)
+      expect(document.body.textContent).toContain('Upload stopped')
+    },
+  )
+
+  it('does not refresh a replacement session for a stale 401', async () => {
+    vi.spyOn(transport, 'refreshTokens').mockResolvedValue(true)
+    drawer.findComponent(FileDropzone).vm.$emit('update:modelValue', [photo()])
+    await flushPromises()
+    vi.mocked(transport.getAccessToken).mockReturnValue(uploadToken('other'))
+    answer(401)
+    await flushPromises()
+    expect(transport.refreshTokens).not.toHaveBeenCalled()
+    expect(sent).toHaveLength(1)
+    expect(document.body.textContent).toContain('Upload stopped')
+  })
 })
 
 // A member of several archives: without it the file would go to their default one.

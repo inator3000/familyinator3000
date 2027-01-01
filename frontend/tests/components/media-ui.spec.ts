@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => {
 
 import { FileDropzone, SelectChip } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
+import { uploadToken } from '../support/uploadToken'
 import { useAuthStore } from '../../src/stores/auth'
 import MediaStrip from '../../src/components/MediaStrip.vue'
 import PersonPhotos from '../../src/components/PersonPhotos.vue'
@@ -115,7 +116,7 @@ beforeEach(() => {
     return answer instanceof Response ? answer : Response.json(answer)
   })
   setActivePinia(createPinia())
-  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  setTokensFromResponse({ access_token: uploadToken() })
   signInAs('owner')
 })
 
