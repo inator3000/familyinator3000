@@ -53,3 +53,33 @@ async def test_portrait_keeps_its_own_square(owner, api_database, stores, versio
     assert page["portrait"]["crop"] == crop
     photo = await other.ok("GET", f"/api/media/{page['portrait']['media_id']}")
     assert photo["links"][0]["region"] == area
+
+
+@pytest.mark.parametrize("version", ["7.0", "5.5.1"])
+async def test_zip_does_not_fill_another_persons_missing_file(owner, api_database, stores, version):
+    from tests.gedcom_support import lines, photo
+    from tests.test_undecided_photos import missing, paths, shown, upload_to
+
+    data = lines(
+        "0 @I1@ INDI",
+        "1 NAME Adam /Sample/",
+        "1 OBJE",
+        "2 FILE media/portrait.jpg",
+        "2 _PRIM Y",
+        "1 OBJE",
+        "2 FILE MEDIA/%70ortrait-2.jpg",
+        "0 @I2@ INDI",
+        "1 NAME Eva /Sample/",
+        "1 OBJE",
+        "2 FILE Two/portrait.jpg",
+        "2 _PRIM Y",
+    ).encode()
+    await imported(owner, api_database, stores, data)
+    eva = next(x for x in (await missing(owner))["items"] if x["path"].startswith("Two/"))
+    assert (await upload_to(owner, eva["id"], "portrait.jpg", photo()))[0] == 200
+    archive = await export(owner, version, with_media=True)
+    other = await member(api_database, "copy")
+    done = await imported(other, api_database, stores, archive, "export.zip")
+    assert done["status"] == "done"
+    assert await shown(other) == await shown(owner)
+    assert await paths(other) == await paths(owner)

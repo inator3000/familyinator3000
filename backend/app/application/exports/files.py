@@ -37,6 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application import errors
 from app.application.exports import locations
 from app.application.exports.gedcom import Exporter, load, zip_name
+from app.application.imports.package import path_forms
 from app.ports.files import FileStore, Variant
 
 GEDCOM_TYPE = "text/vnd.familysearch.gedcom"
@@ -193,7 +194,8 @@ def exporter_for(snapshot, version: str, with_media: bool, now: datetime) -> Exp
 
     paths: dict = {}
     if with_media:
-        used: set[str] = set()
+        # A generated member must never also answer a missing FILE reference.
+        used = {key for item in snapshot.missing for key in path_forms(item.path)}
         paths = {media.id: zip_name(media, used) for media in snapshot.media}
     return Exporter(snapshot, version, with_media=with_media, now=now, media_paths=paths)
 

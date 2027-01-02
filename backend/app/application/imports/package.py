@@ -128,7 +128,7 @@ class Package:
 
         if not self.members:
             return
-        paths = {file_path: _path_forms(file_path) for file_path in file_paths}
+        paths = {file_path: path_forms(file_path) for file_path in file_paths}
         # Whose path each tail of a member ends: one path's, or several different ones'.
         owners: dict[str, str | None] = {}
         for file_path, forms in paths.items():
@@ -225,7 +225,8 @@ def _cleaned(text: str) -> tuple[str, str]:
     return drive.group() if drive else "", "" if value == "." else value
 
 
-def _path_forms(file_path: str) -> list[str]:
+def path_forms(file_path: str) -> list[str]:
+    """ZIP lookup keys, including both literal and URL-decoded spellings."""
     forms = []
     for text in (file_path, unquote(file_path)):
         value = _fold(_cleaned(text)[1])
@@ -429,5 +430,6 @@ __all__ = [
     "Read",
     "file_key",
     "open_package",
+    "path_forms",
     "read",
 ]

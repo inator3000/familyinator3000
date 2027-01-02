@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import posixpath
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from app.application.archive.store import event_date
 from app.application.exports.gedcom.base import ExporterBase
@@ -14,6 +14,7 @@ from app.application.exports.gedcom.tables import (
     FORM_TYPES,
     FORM_WORDS,
 )
+from app.application.imports.package import path_key
 from app.application.media import decode
 from app.domain import dates
 from app.domain.gedcom.output import Line
@@ -96,11 +97,14 @@ def zip_name(media: Media, used: set[str]) -> str:
     """The file's path inside a GEDZIP: ``media/<its name>``, numbered when taken."""
 
     name = decode.clean_name(media.file_name, media.kind) or "file"
+    # A literal escape could make the generated FILE itself match two names.
+    if unquote(name) != name:
+        name = name.replace("%", "_")
     stem, extension = posixpath.splitext(name)
     candidate = f"media/{name}"
     number = 1
-    while candidate.casefold() in used:
+    while path_key(candidate) in used:
         number += 1
         candidate = f"media/{stem}-{number}{extension}"
-    used.add(candidate.casefold())
+    used.add(path_key(candidate))
     return candidate
