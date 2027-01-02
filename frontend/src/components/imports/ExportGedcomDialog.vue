@@ -51,6 +51,9 @@ const REASONS: Record<LeftOutPhoto['reason'], string> = {
   unreadable: 'The data about the photo is damaged, so a location in it cannot be ruled out',
 }
 // The first ones; the ZIP's comment lists more.
+const checking = computed(() =>
+  keepLocations.value ? 'Checking files' : 'Checking photos for locations',
+)
 const SHOWN = 50
 const hasUnavailable = computed(() => left.value.some((file) => file.reason === 'unavailable'))
 const hasLocationIssue = computed(() => left.value.some((file) => file.reason !== 'unavailable'))
@@ -198,10 +201,7 @@ function close() {
           :value="checked.total ? Math.round((checked.done / checked.total) * 100) : 0"
           aria-label="Files checked"
         />
-        <span class="fam-row-sub"
-          >{{ keepLocations ? 'Checking files' : 'Checking photos for locations' }}:
-          {{ checked.done }} of {{ checked.total }}</span
-        >
+        <span class="fam-row-sub">{{ checking }}: {{ checked.done }} of {{ checked.total }}</span>
       </div>
     </template>
     <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
