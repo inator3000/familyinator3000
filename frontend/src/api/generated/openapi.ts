@@ -731,9 +731,8 @@ export interface paths {
         };
         /**
          * List Photos Left Out
-         * @description The photos an export with the media leaves out unless ``keep_locations``: those whose
-         *     location cannot be removed safely, and why. Every photo is read, so the answer comes in
-         *     pages: ask until ``next`` is empty.
+         * @description Files left out because the original is unavailable or (unless ``keep_locations``)
+         *     the location cannot be removed safely. Ask until ``next`` is empty.
          */
         get: operations["list_photos_left_out_api_export_photos_left_out_get"];
         put?: never;
@@ -4513,7 +4512,7 @@ export interface components {
          * LeftOutReason
          * @enum {string}
          */
-        LeftOutReason: "fixed" | "unreadable";
+        LeftOutReason: "fixed" | "unreadable" | "unavailable";
         /** LifeEndOut */
         LifeEndOut: {
             /**
@@ -6372,12 +6371,12 @@ export interface components {
         PhotoGap: "none" | "old" | "undated";
         /**
          * PhotosLeftOutOut
-         * @description The photos of one page of the check that an export without locations leaves out.
+         * @description Files on this page that the export cannot include.
          */
         PhotosLeftOutOut: {
             /**
              * Checked
-             * @description Photos this page looked at
+             * @description Files this page looked at
              */
             checked: number;
             /**
@@ -6389,7 +6388,7 @@ export interface components {
             photos: components["schemas"]["LeftOutPhotoOut"][];
             /**
              * Total
-             * @description Photos of the archive
+             * @description Files of the archive
              */
             total: number;
         };
@@ -14735,6 +14734,8 @@ export interface operations {
             query?: {
                 /** @description ``next`` of the page before */
                 after?: string | null;
+                /** @description Check only file availability */
+                keep_locations?: boolean;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;

@@ -751,6 +751,40 @@ async def test_the_gedzip_strips_photo_locations_unless_kept(owner, stores):
     assert (status, body) == (200, original)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("keep", [False, True])
+async def test_offline_original_is_named_even_after_a_clean_check(owner, stores, keep):
+    assert (await upload(owner, _plain_jpeg(), "main.jpg"))[0] == 201
+    assert (await owner.ok("GET", "/api/export/photos-left-out"))["photos"] == []
+    (original,) = stores[0].root.glob("*/*.orig")
+    offline = original.rename(original.with_suffix(".offline"))
+    query = f"/api/export/photos-left-out?keep_locations={str(keep).lower()}"
+    check = await owner.ok("GET", query)
+    assert [(p["file_name"], p["reason"]) for p in check["photos"]] == [("main.jpg", "unavailable")]
+    offline.rename(original)
+    assert (await owner.ok("GET", query))["photos"] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("keep", [False, True])
+async def test_zip_reports_files_lost_after_preflight(owner, stores, keep):
+    assert (await upload(owner, b"%PDF-1.4 a scan", "scan.pdf", kind="scan"))[0] == 201
+    (original,) = stores[0].root.glob("*/*.orig")
+    assert (await upload(owner, unreadable_location(), "odd.jpg"))[0] == 201
+    await owner.ok("GET", "/api/export/photos-left-out")
+    original.rename(original.with_suffix(".offline"))
+    with await _export(owner, keep=keep) as archive:
+        assert "media/scan.pdf" not in archive.namelist()
+        assert "unavailable" in archive.comment.decode()
+        assert "media/scan.pdf" in archive.comment.decode()
+        assert ("media/odd.jpg" in archive.comment.decode()) is not keep
+    page = await owner.ok("GET", f"/api/export/photos-left-out?keep_locations={str(keep).lower()}")
+    assert page["total"] == 2
+    reasons = {p["file_name"]: p["reason"] for p in page["photos"]}
+    assert reasons["scan.pdf"] == "unavailable"
+    assert ("odd.jpg" in reasons) is not keep
+
+
 def test_a_list_too_long_for_the_zip_comment_ends_in_a_mark():
     names = [f"media/{'ф' * 190}{number}.jpg" for number in range(400)]  # the limit is in bytes
 

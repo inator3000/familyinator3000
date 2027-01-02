@@ -32,15 +32,15 @@ class GedcomVersion(StrEnum):
 @router.get("/export/photos-left-out", response_model=PhotosLeftOutOut)
 async def list_photos_left_out(
     after: UUID | None = Query(default=None, description="``next`` of the page before"),
+    keep_locations: bool = Query(default=False, description="Check only file availability"),
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
     store: FileStore = Depends(get_file_store),
 ):
-    """The photos an export with the media leaves out unless ``keep_locations``: those whose
-    location cannot be removed safely, and why. Every photo is read, so the answer comes in
-    pages: ask until ``next`` is empty."""
+    """Files left out because the original is unavailable or (unless ``keep_locations``)
+    the location cannot be removed safely. Ask until ``next`` is empty."""
 
-    return await photos_left_out(after, workspace, db, store)
+    return await photos_left_out(after, workspace, db, store, keep_locations)
 
 
 @router.get(

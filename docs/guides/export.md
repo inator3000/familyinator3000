@@ -64,8 +64,13 @@ them** to continue, or **Back** to change the options: **Keep photo
 locations** includes them. Checking a large archive for the first time can
 take a few minutes; the dialog shows the progress.
 
-The photos left out are also listed in the ZIP file comment, and their GEDCOM
-records are kept, so they are listed as missing when you import the export.
+If an original file is unavailable, for example after an incomplete restore,
+it stays out even with **Keep photo locations** on. Restore the original
+before exporting for a complete copy.
+
+The ZIP file comment reports skipped files, including ones that disappeared
+after the check. Very long lists are shortened. The GEDCOM records are kept,
+so these files are listed as missing when you import the export.
 
 The originals stored in the archive are never modified.
 

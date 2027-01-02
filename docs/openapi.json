@@ -4853,7 +4853,8 @@
       "LeftOutReason": {
         "enum": [
           "fixed",
-          "unreadable"
+          "unreadable",
+          "unavailable"
         ],
         "title": "LeftOutReason",
         "type": "string"
@@ -9440,10 +9441,10 @@
       },
       "PhotosLeftOutOut": {
         "additionalProperties": false,
-        "description": "The photos of one page of the check that an export without locations leaves out.",
+        "description": "Files on this page that the export cannot include.",
         "properties": {
           "checked": {
-            "description": "Photos this page looked at",
+            "description": "Files this page looked at",
             "title": "Checked",
             "type": "integer"
           },
@@ -9468,7 +9469,7 @@
             "type": "array"
           },
           "total": {
-            "description": "Photos of the archive",
+            "description": "Files of the archive",
             "title": "Total",
             "type": "integer"
           }
@@ -31536,7 +31537,7 @@
     },
     "/api/export/photos-left-out": {
       "get": {
-        "description": "The photos an export with the media leaves out unless ``keep_locations``: those whose\nlocation cannot be removed safely, and why. Every photo is read, so the answer comes in\npages: ask until ``next`` is empty.",
+        "description": "Files left out because the original is unavailable or (unless ``keep_locations``)\nthe location cannot be removed safely. Ask until ``next`` is empty.",
         "operationId": "list_photos_left_out_api_export_photos_left_out_get",
         "parameters": [
           {
@@ -31556,6 +31557,18 @@
               ],
               "description": "``next`` of the page before",
               "title": "After"
+            }
+          },
+          {
+            "description": "Check only file availability",
+            "in": "query",
+            "name": "keep_locations",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Check only file availability",
+              "title": "Keep Locations",
+              "type": "boolean"
             }
           },
           {

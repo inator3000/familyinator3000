@@ -15,6 +15,7 @@ class LeftOutReason(StrEnum):
     FIXED = "fixed"
     # Its metadata does not read as the format says, so a location cannot be ruled out.
     UNREADABLE = "unreadable"
+    UNAVAILABLE = "unavailable"
 
 
 class LeftOutPhotoOut(StrictResponseModel):
@@ -29,11 +30,11 @@ class LeftOutPhotoOut(StrictResponseModel):
 
 
 class PhotosLeftOutOut(StrictResponseModel):
-    """The photos of one page of the check that an export without locations leaves out."""
+    """Files on this page that the export cannot include."""
 
     photos: list[LeftOutPhotoOut]
-    checked: int = Field(description="Photos this page looked at")
-    total: int = Field(description="Photos of the archive")
+    checked: int = Field(description="Files this page looked at")
+    total: int = Field(description="Files of the archive")
     next: UUID | None = Field(description="Ask again with ``after`` set to it; none at the end")
 
 

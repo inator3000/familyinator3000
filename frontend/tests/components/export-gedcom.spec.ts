@@ -34,7 +34,7 @@ function gedzip(): Response {
 }
 
 const LEFT_OUT = '/api/export/photos-left-out'
-const leftOut = (number: number, reason: 'fixed' | 'unreadable' = 'fixed') => ({
+const leftOut = (number: number, reason: 'fixed' | 'unreadable' | 'unavailable' = 'fixed') => ({
   id: `photo-${number}`,
   title: `Photo ${number}`,
   file_name: `${number}.jpg`,
@@ -52,7 +52,10 @@ function answer(...pages: ReturnType<typeof leftOut>[][]) {
     if (url.pathname !== LEFT_OUT) return gedzip()
     const page = Number(url.searchParams.get('after') ?? 0)
     return Response.json({
-      photos: pages[page] ?? [],
+      photos: (pages[page] ?? []).filter(
+        (file) =>
+          url.searchParams.get('keep_locations') !== 'true' || file.reason === 'unavailable',
+      ),
       checked: 10,
       total: 10 * Math.max(pages.length, 1),
       next: page + 1 < pages.length ? String(page + 1) : null,
@@ -186,6 +189,22 @@ describe('the GEDCOM export dialog', () => {
     expect(exportsAsked().map((url) => url.searchParams.get('keep_locations'))).toEqual(['false'])
     expect(mocks.saved).toHaveLength(1)
     expect(wrapper!.emitted('update:show')).toEqual([[false]])
+  })
+
+  it.each([false, true])('warns about offline files with keep locations %s', async (keep) => {
+    answer([leftOut(1, 'unavailable')])
+    await open()
+    await include()
+    if (keep) {
+      document.body.querySelectorAll<HTMLElement>('[role="switch"]')[1]!.click()
+      await flushPromises()
+    }
+    await press(/^Download$/)
+    expect(exportsAsked()).toEqual([])
+    expect(document.body.textContent).toContain('The original file is unavailable')
+    expect(document.body.textContent).not.toContain('turn on')
+    await press(/^Download without it$/)
+    expect(exportsAsked()[0]?.searchParams.get('keep_locations')).toBe(String(keep))
   })
 
   it('goes back, for instance to export with the locations', async () => {

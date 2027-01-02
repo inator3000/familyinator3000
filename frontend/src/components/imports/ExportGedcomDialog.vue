@@ -46,11 +46,14 @@ const versionOptions = [
 ]
 
 const REASONS: Record<LeftOutPhoto['reason'], string> = {
+  unavailable: 'The original file is unavailable. Restore it before exporting a complete copy.',
   fixed: 'The location is in a part of the file that cannot be changed safely',
   unreadable: 'The data about the photo is damaged, so a location in it cannot be ruled out',
 }
 // The first ones; the ZIP's comment lists more.
 const SHOWN = 50
+const hasUnavailable = computed(() => left.value.some((file) => file.reason === 'unavailable'))
+const hasLocationIssue = computed(() => left.value.some((file) => file.reason !== 'unavailable'))
 
 // The switches' notes change with them; ToggleField says which state each describes («On:» / «Off:»).
 const withMediaNote = computed(() =>
@@ -71,14 +74,14 @@ watch(
   },
 )
 
-/** Every photo an export without locations leaves out, asked for page by page. */
+/** Every file an export leaves out, asked for page by page. */
 async function findLeftOut(signal: AbortSignal): Promise<LeftOutPhoto[]> {
   const found: LeftOutPhoto[] = []
   let after: string | null = null
   let done = 0
   try {
     do {
-      const page = await api.photosLeftOut(after, { signal })
+      const page = await api.photosLeftOut(after, keepLocations.value, { signal })
       found.push(...page.photos)
       done += page.checked
       after = page.next
@@ -94,7 +97,7 @@ const { pending: downloading, run: download } = useAsyncAction(async (without = 
   const mine = opening
   failure.value = ''
   try {
-    if (withMedia.value && !keepLocations.value && !without) {
+    if (withMedia.value && !without) {
       const check = new AbortController()
       cancel = check
       const found = await findLeftOut(check.signal).catch((error: unknown) => {
@@ -129,7 +132,7 @@ function close() {
     :show="show"
     :title="
       left.length
-        ? `${count(left.length, 'photo stays', 'photos stay')} out of this export`
+        ? `${count(left.length, hasUnavailable ? 'file stays' : 'photo stays', hasUnavailable ? 'files stay' : 'photos stay')} out of this export`
         : 'Export GEDCOM'
     "
     size="compact"
@@ -137,10 +140,12 @@ function close() {
     @update:show="(value: boolean) => emit('update:show', value)"
   >
     <template v-if="left.length">
-      <p class="export-lead">
-        {{ left.length === 1 ? 'Its location' : 'Their location' }}
-        cannot be removed. To include
-        {{ left.length === 1 ? 'it' : 'them' }}, go back and turn on «Keep photo locations».
+      <p v-if="hasUnavailable" class="export-lead">
+        Unavailable originals stay out even when you keep photo locations.
+      </p>
+      <p v-if="hasLocationIssue" class="export-lead">
+        To include photos whose location cannot be removed, go back and turn on «Keep photo
+        locations».
       </p>
       <ul class="export-left" aria-label="Photos left out">
         <li v-for="photo in left.slice(0, SHOWN)" :key="photo.id">
@@ -152,7 +157,7 @@ function close() {
         </li>
       </ul>
       <p v-if="left.length > SHOWN" class="fam-row-sub">
-        and {{ left.length - SHOWN }} more; the ZIP's comment lists them
+        and {{ left.length - SHOWN }} more; see the ZIP's comment for details
       </p>
     </template>
     <template v-else>
@@ -191,10 +196,11 @@ function close() {
       <div v-if="checked" class="export-check">
         <Progress
           :value="checked.total ? Math.round((checked.done / checked.total) * 100) : 0"
-          aria-label="Photos checked for a location"
+          aria-label="Files checked"
         />
         <span class="fam-row-sub"
-          >Checking photos for locations: {{ checked.done }} of {{ checked.total }}</span
+          >{{ keepLocations ? 'Checking files' : 'Checking photos for locations' }}:
+          {{ checked.done }} of {{ checked.total }}</span
         >
       </div>
     </template>

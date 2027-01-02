@@ -125,7 +125,21 @@ def _text(handle: IO[bytes]) -> Iterator[bytes]:
             yield piece
 
 
-def summary(keep_locations: bool, left_out: list[str]) -> str:
+def summary(keep_locations: bool, left_out: list[str], unavailable: list[str] | None = None) -> str:
+    """Reserve space for both causes, even if either list would fill the comment."""
+    if unavailable:
+        noun = "file" if len(unavailable) == 1 else "files"
+        head = f"{len(unavailable)} original {noun} unavailable:"
+        budget = _COMMENT_NAMES // 2
+        return (
+            _locations_summary(keep_locations, left_out, budget)
+            + "\n"
+            + _listed(head, unavailable, budget)
+        )
+    return _locations_summary(keep_locations, left_out, _COMMENT_NAMES)
+
+
+def _locations_summary(keep_locations: bool, left_out: list[str], budget: int) -> str:
     """The ZIP's comment: whether photo locations went, and the photos left out."""
 
     if keep_locations:
@@ -139,10 +153,14 @@ def summary(keep_locations: bool, left_out: list[str]) -> str:
         f"{'photo' if one else 'photos'} left out because {'its' if one else 'their'} location "
         f'could not be removed safely ("Keep photo locations" includes {"it" if one else "them"}):'
     )
+    return _listed(head, left_out, budget)
+
+
+def _listed(head: str, left_out: list[str], budget: int) -> str:
     names, size = [], len(head.encode("utf-8"))
     for name in left_out:
         size += len(name.encode("utf-8")) + 1
-        if size > _COMMENT_NAMES:
+        if size > budget:
             names.append("…")
             break
         names.append(name)
@@ -158,6 +176,7 @@ def _zip(
 ) -> Iterator[bytes]:
     sink = _Sink()
     left_out: list[str] = []
+    unavailable: list[str] = []
     with handle, zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED) as archive:
         with archive.open(GEDCOM_MEMBER, "w") as member:
             while piece := handle.read(_PIECE):
@@ -165,8 +184,12 @@ def _zip(
                 if sink.size >= _PIECE:
                     yield sink.drain()
         for item in files:
-            data = store.read(workspace_id, item.media_id, Variant.ORIGINAL)
+            try:
+                data = store.read(workspace_id, item.media_id, Variant.ORIGINAL)
+            except OSError:
+                data = None
             if data is None:
+                unavailable.append(item.path)
                 continue
             if not keep_locations and item.content_type in PHOTO_TYPES:
                 stripped = locations.strip(data, item.content_type)
@@ -180,7 +203,7 @@ def _zip(
             archive.writestr(info, data)
             del data
             yield sink.drain()
-        archive.comment = summary(keep_locations, left_out).encode("utf-8")
+        archive.comment = summary(keep_locations, left_out, unavailable).encode("utf-8")
     yield sink.drain()
 
 
