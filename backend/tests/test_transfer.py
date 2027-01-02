@@ -85,6 +85,33 @@ async def test_zip_does_not_fill_another_persons_missing_file(owner, api_databas
     assert await paths(other) == await paths(owner)
 
 
+@pytest.mark.parametrize("version", ["7.0", "5.5.1"])
+async def test_literal_escape_in_a_stored_name_cannot_claim_a_missing_path(
+    owner, api_database, stores, version
+):
+    from tests.gedcom_support import lines, photo
+    from tests.test_undecided_photos import paths, shown
+
+    # The URL for a missing file with a literal "%20" in its name.
+    data = lines(
+        "0 @I1@ INDI",
+        "1 NAME Adam /Sample/",
+        "1 OBJE",
+        "2 FILE media/a%2520b.jpg",
+    ).encode()
+    await imported(owner, api_database, stores, data)
+    eva = await owner.person(name("Eva", "Sample"))
+    status, _ = await upload(owner, photo(), "a%20b.jpg", kind="photo", person_id=eva["id"])
+    assert status == 201
+
+    archive = await export(owner, version, with_media=True)
+    other = await member(api_database, "copy")
+    assert (await imported(other, api_database, stores, archive, "export.zip"))["status"] == "done"
+    assert await paths(other) == ["media/a%2520b.jpg"]
+    people = await shown(other)
+    assert not people["Adam"] and len(people["Eva"]) == 1
+
+
 async def test_export_cannot_mix_both_sides_of_one_edit(owner, api_database, monkeypatch):
     import asyncio
 

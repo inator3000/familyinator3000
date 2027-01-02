@@ -150,7 +150,7 @@ function close() {
         To include photos whose location cannot be removed, go back and turn on «Keep photo
         locations».
       </p>
-      <ul class="export-left" aria-label="Photos left out">
+      <ul class="export-left" :aria-label="hasUnavailable ? 'Files left out' : 'Photos left out'">
         <li v-for="photo in left.slice(0, SHOWN)" :key="photo.id">
           <MediaPicture class="export-left__picture" :item="photo" />
           <div class="export-left__copy">

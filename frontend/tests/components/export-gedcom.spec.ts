@@ -201,6 +201,7 @@ describe('the GEDCOM export dialog', () => {
     }
     await press(/^Download$/)
     expect(exportsAsked()).toEqual([])
+    expect(document.querySelector('[aria-label="Files left out"]')).not.toBeNull()
     expect(document.body.textContent).toContain('The original file is unavailable')
     expect(document.body.textContent).not.toContain('turn on')
     await press(/^Download without it$/)

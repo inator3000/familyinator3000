@@ -785,6 +785,23 @@ async def test_zip_reports_files_lost_after_preflight(owner, stores, keep):
     assert ("odd.jpg" in reasons) is not keep
 
 
+@pytest.mark.asyncio
+async def test_unreadable_original_is_reported_without_aborting_the_zip(owner, stores):
+    assert (await upload(owner, _plain_jpeg(), "unreadable.jpg"))[0] == 201
+    (original,) = stores[0].root.glob("*/*.orig")
+    # Opening a directory as a file raises OSError regardless of the runner's permissions.
+    original.rename(original.with_suffix(".offline"))
+    original.mkdir()
+    page = await owner.ok("GET", "/api/export/photos-left-out")
+    assert [(p["file_name"], p["reason"]) for p in page["photos"]] == [
+        ("unreadable.jpg", "unavailable")
+    ]
+    with await _export(owner) as archive:
+        assert "media/unreadable.jpg" not in archive.namelist()
+        assert "media/unreadable.jpg" in archive.comment.decode()
+        assert "unavailable" in archive.comment.decode()
+
+
 def test_a_list_too_long_for_the_zip_comment_ends_in_a_mark():
     names = [f"media/{'ф' * 190}{number}.jpg" for number in range(400)]  # the limit is in bytes
 

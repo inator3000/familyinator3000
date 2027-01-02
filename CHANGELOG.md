@@ -6,6 +6,8 @@
 
 **What you will notice**
 
+- Exporting and importing a family tree keeps the face you chose for each portrait, even if you add the photo later.
+- Before a ZIP download, the export dialog lists unavailable originals even with «Keep photo locations» on. The ZIP comment reports files that became unavailable during export too.
 - Switching archives or signing in again stops queued uploads with a warning. The document picker now lists plain text, and the upload hints no longer promise a fixed size limit.
 - Dates can be typed the way people write them, such as `March 12, 1960` or `c. 1930`. A date that can mean two days is refused, with both named.
 - Merging two people or two places shows what stays and what is dropped before anything changes, and a merged place keeps its note, its coordinates and its old links.
