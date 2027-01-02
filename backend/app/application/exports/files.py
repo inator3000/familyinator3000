@@ -31,6 +31,7 @@ from typing import IO
 from uuid import UUID
 
 import anyio
+from inator_backend_kit import close_clean_read_transaction
 from inator_backend_kit.context import OperationContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -208,6 +209,11 @@ async def _build(
     if not _SLOTS.acquire(blocking=False):
         raise errors.export_busy()
     try:
+        # Auth may have started a READ COMMITTED transaction. Start afresh so
+        # names, links and other rows all reflect the first archive read.
+        await close_clean_read_transaction(db)
+        if db.get_bind().dialect.name == "postgresql":
+            await db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
         snapshot = await load(db, workspace_id)
         exporter = exporter_for(snapshot, version, with_media, stamp)
         handle = await anyio.to_thread.run_sync(_write_text, exporter)

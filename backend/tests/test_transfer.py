@@ -83,3 +83,38 @@ async def test_zip_does_not_fill_another_persons_missing_file(owner, api_databas
     assert done["status"] == "done"
     assert await shown(other) == await shown(owner)
     assert await paths(other) == await paths(owner)
+
+
+async def test_export_cannot_mix_both_sides_of_one_edit(owner, api_database, monkeypatch):
+    import asyncio
+
+    from app.application.exports.gedcom import snapshot
+    from db.models import Person
+
+    if api_database.engine.dialect.name != "postgresql":
+        pytest.skip("Concurrent commit under PostgreSQL read committed")
+    person = await owner.person(name("OldName"), biography="OldBio")
+    read = snapshot._all
+    edited = False
+
+    async def edit_after_people(db, model, *args):
+        nonlocal edited
+        rows = await read(db, model, *args)
+        if model is Person and not edited:
+            edited = True
+            await asyncio.wait_for(
+                owner.ok(
+                    "PATCH",
+                    f"/api/people/{person['id']}",
+                    {"biography": "NewBio", "names": [name("NewName")]},
+                ),
+                timeout=10,
+            )
+        return rows
+
+    monkeypatch.setattr(snapshot, "_all", edit_after_people)
+    text = (await export(owner)).decode()
+    assert edited
+    assert "OldBio" in text and "OldName" in text
+    following = (await export(owner)).decode()
+    assert "NewBio" in following and "NewName" in following
