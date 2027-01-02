@@ -46,6 +46,7 @@ const emit = defineEmits<{ attaching: [value: boolean] }>()
 
 const REASONS: Record<string, string> = {
   too_large: 'too large to import',
+  media_limit: 'archive media limit reached',
   unreadable: 'could not be read',
   unsupported: 'not a supported file type',
 }

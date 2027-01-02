@@ -42,7 +42,7 @@ The file type is detected from the file's content, not from its name.
 | --- | --- | --- |
 | `FAMILY_FILE_MAX_BYTES` | 25 MiB (`26214400`) | Size of one file; larger files are rejected with 413 |
 | `FAMILY_UPLOAD_FILES_MAX` | 10 | Number of files in one upload |
-| `FAMILY_MEDIA_MAX` | 20000 | Number of photos and documents in one archive (409) |
+| `FAMILY_MEDIA_MAX` | 20000 | Number of photos and documents in one archive (uploads: 409). GEDCOM imports fill available slots, including files awaiting a choice, then skip excess files and report them in Import history. |
 | `DISK_RESERVE_BYTES` | 512 MiB (`536870912`) | Free disk space to keep: below this, every upload is rejected with 507 and `/api/ready` returns 503 |
 | Picture size | 40 MP (PNG, progressive JPEG), 16 MP (WebP, AVIF) | Rejected with 422 |
 

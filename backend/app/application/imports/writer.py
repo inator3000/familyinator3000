@@ -28,13 +28,14 @@ from inator_backend_kit.file_storage import CommitCheck, write_all_then_commit
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application import errors
 from app.application.archive import store
 from app.application.imports import media_items
 from app.application.imports import package as packages
 from app.application.imports.places import Resolver
 from app.application.imports.plans import ChildPlan, FamilyPlan, RelationConflict
 from app.application.imports.step_links import derive_step_links
-from app.application.media import decode
+from app.application.media import decode, reads
 from app.application.media.cleanup import commit_check
 from app.domain import names as name_rules
 from app.domain.gedcom import mapping
@@ -377,6 +378,7 @@ class Writer:
     # is checked row by row as if the tables were empty, slower with every person.
     analyze: Callable[[], Awaitable[None]] = _no_analyze
     db: AsyncSession | None = None
+    _media_left: int = 0
     _records: list[dict] = field(default_factory=list)
     _missing_dirty: set[str] = field(default_factory=set)
 
@@ -445,6 +447,21 @@ class Writer:
                     analyze_at = written * 2
         await self._undecided()
 
+    async def _reserve_media(self, db: AsyncSession, count: int) -> None:
+        """The initial count saves decoding files that won't fit. Only the count
+        under the archive lock authorizes writing a staged batch."""
+        if count:
+            left = self.file_limits.media_max - await reads.count_media(db, self.workspace_id)
+            if count > left:
+                raise errors.media_limit(self.file_limits.media_max)
+            self._media_left = left - count
+
+    def _skip_media(self, name: str) -> None:
+        self._count("media_skipped")
+        names = self.result.setdefault("skipped_names", [])
+        if len(names) < 5:
+            names.append(name[:255])
+
     async def _undecided(self) -> None:
         """Photos of the ZIP that fit several of the file's paths are stored without links and
         wait for a choice (``waiting``). No step of the plan: each batch is skipped by the
@@ -465,7 +482,15 @@ class Writer:
         left = [member for member in package.undecided if member.filename not in stored]
         for start in range(0, len(left), MEDIA_CHUNK):
             files: dict[UUID, media_items.File] = {}
-            for member in left[start : start + MEDIA_CHUNK]:
+            for offset, member in enumerate(left[start : start + MEDIA_CHUNK], start):
+                if len(files) >= self._media_left:
+                    # Only report the remainder after the final batch commits. A resumed
+                    # job will see those same unclaimed members until it finishes.
+                    if files:
+                        await self._store_waiting(files)
+                    for skipped in left[offset:]:
+                        self._skip_media(skipped.filename)
+                    return
                 file = await anyio.to_thread.run_sync(self._waiting_file, member)
                 if file is not None:
                     files[uuid7()] = file
@@ -483,6 +508,7 @@ class Writer:
         check = commit_check(self.session_factory, Media, list(files))
 
         async def body(db: AsyncSession) -> None:
+            await self._reserve_media(db, len(files))
             rows = []
             for media_id, file in files.items():
                 rows.append(
@@ -508,6 +534,9 @@ class Writer:
 
     async def _load_ids(self) -> None:
         async with self.session_factory() as db:
+            self._media_left = self.file_limits.media_max - await reads.count_media(
+                db, self.workspace_id
+            )
             rows = await db.execute(
                 select(
                     GedcomRecord.kind, GedcomRecord.record_id, GedcomRecord.xref, GedcomRecord.data
@@ -815,6 +844,11 @@ class Writer:
             self._scan_keys = self._source_only_keys()
         prepared: list[tuple[mapping.MediaRec, media_items.File]] = []
         for item in chunk:
+            if len(prepared) >= self._media_left:
+                if member := self.read.package.find(item.path):
+                    self.result.setdefault("media_refused", {})[item.key] = "media_limit"
+                    self._skip_media(member.filename)
+                continue
             file = await anyio.to_thread.run_sync(
                 self._media_read, item, item.key in self._scan_keys
             )
@@ -828,6 +862,7 @@ class Writer:
         )
 
         async def body(db: AsyncSession) -> None:
+            await self._reserve_media(db, len(prepared))
             rows = []
             for item, file in prepared:
                 media_id = files[item.key][0]
@@ -895,8 +930,8 @@ class Writer:
     def _missing_reason(self, item: mapping.MediaRec) -> str:
         refused = self.result.get("media_refused", {}).get(item.key)
         if refused:
-            return {"too_large": "too_large", "unsupported": "unsupported"}.get(
-                refused, "unreadable"
+            return (
+                refused if refused in ("too_large", "unsupported", "media_limit") else "unreadable"
             )
         member = self.read.package.find(item.path)
         if member is None:

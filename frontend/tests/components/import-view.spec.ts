@@ -289,6 +289,16 @@ describe('the import popup', () => {
     expect(await request!.json()).toEqual({ encoding: 'windows-1252' })
   })
 
+  it('names files skipped at the archive media limit in history', async () => {
+    list = [
+      job(),
+      { ...finished(), result: { media_skipped: 2, skipped_names: ['one.jpg', 'two.jpg'] } },
+    ]
+    await visit()
+    expect(document.body.textContent).toContain('Media limit: 2 files skipped')
+    expect(document.body.textContent).toContain('one.jpg, two.jpg')
+  })
+
   it('shows the progress of a running import and asks it to stop', async () => {
     list = [job({ status: 'running', done: 125 }), finished()]
     await visit()

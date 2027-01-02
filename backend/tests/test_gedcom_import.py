@@ -412,3 +412,65 @@ async def test_a_photo_is_saved_while_a_large_file_uploads(owner, stores, path: 
             status, body = await media_support.upload(owner, noise.getvalue(), "photo.png")
         photo_saved.set()
     assert status == 201, body
+
+
+@pytest.mark.parametrize("free", [0, 1, 2, 3])
+async def test_import_shares_media_allowance_with_uploads_and_undecided(
+    owner, api_database, stores, monkeypatch, free
+):
+    from tests import gedcom_support
+
+    limits = replace(gedcom_support.FILE_LIMITS, media_max=1 + free)
+    monkeypatch.setattr(gedcom_support, "FILE_LIMITS", limits)
+    assert (await media_support.upload(owner, photo(), "old.jpg", kind="photo"))[0] == 201
+    text = lines(
+        "0 @A@ INDI", "1 NAME Alpha", "1 OBJE", "2 FILE a.jpg", "1 OBJE", "2 FILE one/c.jpg",
+        "0 @B@ INDI", "1 NAME Beta", "1 OBJE", "2 FILE b.jpg", "1 OBJE", "2 FILE two/c.jpg",
+    )  # fmt: skip
+    names = ["a.jpg", "b.jpg", "c.jpg"]
+    data = zipped({"tree.ged": text.encode(), **{name: photo() for name in names}})
+    job = await imported(owner, api_database, stores, data, "tree.zip")
+    assert job["status"] == "done"
+    assert (await owner.ok("GET", "/api/media"))["total"] == 1 + free
+    assert (await owner.ok("GET", "/api/missing-media/undecided"))["total"] == int(free == 3)
+    missing = (await owner.ok("GET", "/api/missing-media"))["items"]
+    assert {item["path"] for item in missing if item["reason"] == "media_limit"} == set(
+        names[free:2]
+    )
+    assert job["result"].get("media_skipped", 0) == 3 - free
+    assert job["result"].get("skipped_names", []) == names[free:]
+
+
+@pytest.mark.parametrize("ambiguous", [False, True])
+async def test_media_allowance_is_checked_again_under_lock(
+    owner, api_database, stores, monkeypatch, ambiguous
+):
+    from app.application.archive import store
+    from app.application.media import reads
+    from tests import gedcom_support
+
+    assert (await media_support.upload(owner, photo(), "old.jpg", kind="photo"))[0] == 201
+    limits = replace(gedcom_support.FILE_LIMITS, media_max=1)
+    monkeypatch.setattr(gedcom_support, "FILE_LIMITS", limits)
+    # Simulate an existing upload invisible in an unlocked estimate.
+    lock, count = store.lock_archive, reads.count_media
+    locked = set()
+
+    async def acquire(db, workspace_id):
+        await lock(db, workspace_id)
+        locked.add(db)
+
+    async def estimate(db, workspace_id):
+        return await count(db, workspace_id) if db in locked else 0
+
+    monkeypatch.setattr(store, "lock_archive", acquire)
+    monkeypatch.setattr(reads, "count_media", estimate)
+    text = lines(
+        "0 @A@ INDI", "1 NAME Alpha", "1 OBJE", "2 FILE one/c.jpg",
+        "0 @B@ INDI", "1 NAME Beta", "1 OBJE", "2 FILE two/c.jpg",
+    )  # fmt: skip
+    data = zipped({"tree.ged": text.encode(), "c.jpg" if ambiguous else "one/c.jpg": photo()})
+    job = await imported(owner, api_database, stores, data, "tree.zip")
+    assert job["status"] == "failed" and "media" in job["error"]
+    monkeypatch.setattr(reads, "count_media", count)
+    assert (await owner.ok("GET", "/api/media"))["total"] == 1

@@ -39,6 +39,14 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [job: ImportRecord] }>()
 
+function skipped(job: ImportRecord): string {
+  const total = resultNumber(job, 'media_skipped')
+  if (!total || job.status !== 'done') return ''
+  const names = (job.result as Record<string, unknown>).skipped_names
+  const sample = Array.isArray(names) ? names.join(', ') + (total > names.length ? '…' : '') : ''
+  return `Media limit: ${count(total, 'file', 'files')} skipped${sample ? ' — ' + sample : ''}`
+}
+
 const history = computed(() => props.items.filter((job) => job.status !== 'ready'))
 const anyActive = computed(() => props.items.some(isActive))
 
@@ -160,6 +168,9 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
               Undone <TimeAgo :value="job.undone_at" />
               <template v-if="job.undone_by"> by {{ job.undone_by }}</template>
             </div>
+            <div v-if="skipped(job)" class="fam-row-sub import-history__error">{{
+              skipped(job)
+            }}</div>
             <div v-if="job.error" class="fam-row-sub import-history__error">{{ job.error }}</div>
             <div v-if="keptOnCancel(job)" class="fam-row-sub">{{ KEPT_ON_CANCEL_TEXT }}</div>
             <div
