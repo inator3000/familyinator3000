@@ -136,6 +136,22 @@ describe('the couple’s mini profile', () => {
   }
   const rowEl = (index = 0) => document.body.querySelectorAll<HTMLElement>('.ik-row')[index]!
   const rowLink = (index = 0) => rowEl(index).querySelector<HTMLAnchorElement>('a')!
+  it.each([true, false])(
+    'keeps focus on the remaining twin when filtered (grouped: %s)',
+    async (grouped) => {
+      const first = date('birthday', [mykola])
+      const second = date('birthday', [liudmyla])
+      await show([first, second])
+      await wrapper!.setProps({ grouped })
+      expect(rowEl(0).textContent).toContain('Mykola')
+      expect(rowEl(1).textContent).toContain('Liudmyla')
+      rowLink(1).focus()
+      await wrapper!.setProps({ items: [second] })
+      expect(rowEl().textContent).toContain('Liudmyla')
+      expect(document.activeElement).toBe(rowLink())
+    },
+  )
+
   const profile = () => document.body.querySelector<HTMLElement>('.upcoming-profile')
   // The profile is drawn only while it is shown.
   const popoverShown = (index = 0) => {

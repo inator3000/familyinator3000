@@ -421,3 +421,19 @@ async def test_retry_of_an_assigned_file_needs_a_choice(owner, api_database, sto
     else:
         assert reply["attached"] == 1
     assert (await shown(owner))["Adam"]
+
+
+@pytest.mark.parametrize("previous", ["Two/other.jpg", ADAM])
+async def test_same_bytes_auto_attach_unless_another_path_matches_the_name(
+    owner, api_database, stores, previous
+):
+    earlier = lines("0 @I@ INDI", "1 NAME Eva", "1 OBJE", "2 FILE " + previous)
+    await imported(owner, api_database, stores, earlier.encode())
+    (eva,) = (await missing(owner))["items"]
+    data = photo()
+    assert (await upload_to(owner, eva["id"], previous.split("/")[-1], data))[0] == 200
+
+    later = lines("0 @I@ INDI", "1 NAME Adam", "1 OBJE", "2 FILE " + ADAM)
+    await imported(owner, api_database, stores, later.encode())
+    assert (await attach(owner, "portrait.jpg", data))["attached"] == 1
+    assert (await shown(owner))["Adam"]
