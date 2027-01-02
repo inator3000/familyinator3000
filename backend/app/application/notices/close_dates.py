@@ -273,6 +273,12 @@ async def tell(
                 body = "Today"
             else:
                 body = f"{_ahead_words(when)}, {{on:date}}"
+            identity = tag = f"dates:{item.event_id}"
+            if item.kind != UpcomingKind.ANNIVERSARY:
+                person_id = item.people[0].id
+                identity += f":{person_id}"
+                # A device tag fits one UUID. Each person has one preferred birth and death.
+                tag = f"{EVENT_OF_KIND[item.kind]}:{person_id}"
             await notifier.notify(
                 db,
                 user_id=user_id,
@@ -283,8 +289,8 @@ async def tell(
                 dates={"on": item.on},
                 url=date_link(item, workspace_id),
                 # Once on its day and once ahead, whatever reruns or Remind ahead's changes.
-                dedupe_key=f"dates:{item.event_id}:{item.on}:{'ahead' if when else 'day'}",
-                tag=f"dates:{item.event_id}",
+                dedupe_key=f"{identity}:{item.on}:{'ahead' if when else 'day'}",
+                tag=tag,
                 workspace_id=workspace_id,
                 now=instant,
             )

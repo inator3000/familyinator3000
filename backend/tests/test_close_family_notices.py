@@ -395,3 +395,34 @@ async def test_a_person_with_two_births_on_record_is_told_on_the_preferred_one(a
         "Sofiia Hrytsenko turns 39",
         "Today",
     )
+
+
+@pytest.mark.parametrize("both", [False, True])
+async def test_shared_birth_tells_each_close_person_once(api_database, both):
+    alice = await member(api_database, "alice")
+    first = await alice.person(name("First", "Sample"), death=vital("1 JAN 2020"))
+    second = await alice.person(name("Second", "Sample"))
+    await alice.ok(
+        "POST",
+        "/api/events",
+        {
+            "type": "birth",
+            "date": {"text": "5 DEC 2000"},
+            "participants": [{"person_id": p["id"], "role": "principal"} for p in (first, second)],
+        },
+    )
+    await close(alice, *([second, first] if both else [second]))
+    space = (await me(alice))["default_workspace_id"]
+    await look(api_database, SAT_5_DEC)
+    await look(api_database, SAT_5_DEC)
+    *notices, digest = await told(api_database, alice)
+    expected = [("Second Sample turns 26", person_link(second, space))]
+    if both:
+        expected.append(("First Sample would be 26", person_link(first, space)))
+    assert [(row[1], row[3]) for row in notices] == expected
+    assert digest[2] == "Today: " + ", ".join(title for title, _ in expected)
+    async with api_database.session_factory() as db:
+        tags = await db.scalars(
+            select(Notification.tag).where(Notification.event == "dates.birthday")
+        )
+        assert len(set(tags)) == len(expected)

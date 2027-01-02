@@ -164,12 +164,12 @@ def _months(today: date, last: date) -> dict[int, date]:
 
 
 # The list's order: month-only after the days, the day, living birthdays first, the oldest
-# date first, the event.
+# date first, the event and its principal.
 UPCOMING_CURSOR = CursorCodec(
     namespace="familyinator.upcoming",
     sort="soonest",
-    version=1,
-    key_types=(int, int, int, int, UUID),
+    version=2,
+    key_types=(int, int, int, int, UUID, str),
 )
 
 
@@ -186,11 +186,12 @@ def _key(entry: dict) -> tuple:
         int(entry["kind"] != UpcomingKind.BIRTHDAY),
         -entry["years"],
         entry["event_id"],
+        str(entry["people"][0]["id"]) if entry["kind"] != UpcomingKind.ANNIVERSARY else "",
     )
 
 
 def _comparable(key: tuple) -> tuple:
-    return (*key[:-1], str(key[-1]))
+    return (*key[:-2], str(key[-2]), key[-1])
 
 
 async def upcoming(
@@ -230,7 +231,7 @@ async def upcoming(
     last = today + timedelta(days=days - 1)
     months = _months(today, last)
     off_types = settings.off_types()
-    found: dict[UUID, dict] = {}
+    found: dict[tuple[UUID, UUID | None], dict] = {}
     for item in snap.principals:
         event = item.event
         if event.type not in RECURRING or event.type in off_types:
@@ -255,8 +256,10 @@ async def upcoming(
         years = when.year - recurring.day.year
         if years <= 0:
             continue
+        # A wedding belongs to the couple, but twins can differ in living status,
+        # preferred dates and Close family membership.
         entry = found.setdefault(
-            event.id,
+            (event.id, item.participant.person_id),
             {
                 "event_id": event.id,
                 "date": store.event_date(event).display,  # type: ignore[union-attr]

@@ -100,3 +100,22 @@ async def test_a_page_after_midnight_is_refused_not_skipped(api_database, instan
     assert body["detail"]["code"] == "cursor_query_mismatch"
     again = await alice.ok("GET", "/api/upcoming", days=366, limit=5)
     assert again["today"] == "2026-12-28" and again["total"] == 16
+
+
+async def test_shared_birth_can_span_pages(api_database) -> None:
+    alice = await member(api_database, "alice")
+    twins = [await alice.person(name(given)) for given in ("First", "Second")]
+    await alice.ok(
+        "POST",
+        "/api/events",
+        {
+            "type": "birth",
+            "date": {"text": "28 DEC 2000"},
+            "participants": [{"person_id": p["id"], "role": "principal"} for p in twins],
+        },
+    )
+    page = await alice.ok("GET", "/api/upcoming", days=7, limit=1)
+    assert page["total"] == 2 and page["has_more"]
+    last = await alice.ok("GET", "/api/upcoming", days=7, limit=1, cursor=page["next_cursor"])
+    assert not last["has_more"]
+    assert {p["items"][0]["people"][0]["id"] for p in (page, last)} == {t["id"] for t in twins}

@@ -10,6 +10,8 @@ import UpcomingRow from './UpcomingRow.vue'
 /** `today` (the server's) names the year of a group in another one. */
 const props = defineProps<{ items: readonly Upcoming[]; grouped?: boolean; today?: string }>()
 
+const rowKey = (item: Upcoming) => `${item.event_id}:${item.people[0]?.id}`
+
 const groups = computed(() => {
   // A month without a day is a group of its own, after the days (Approximate and
   // month-only dates on).
@@ -37,11 +39,11 @@ const groups = computed(() => {
         <template v-if="group.meta" #meta>{{ group.meta }}</template>
       </DateGroupHeader>
       <CardRows>
-        <UpcomingRow v-for="item in group.items" :key="item.event_id" :item="item" />
+        <UpcomingRow v-for="item in group.items" :key="rowKey(item)" :item="item" />
       </CardRows>
     </template>
   </template>
   <CardRows v-else>
-    <UpcomingRow v-for="item in items" :key="item.event_id" :item="item" when />
+    <UpcomingRow v-for="item in items" :key="rowKey(item)" :item="item" when />
   </CardRows>
 </template>
