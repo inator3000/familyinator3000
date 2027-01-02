@@ -15,7 +15,7 @@ PRODUCT_VERSION = "0.1.0"
 EXTENSION_URI = "https://family.inator3000.app/reference/gedcom-extensions#"
 # The extension tags the 7.0 writer itself uses (``docs/reference/gedcom-extensions.md``).
 EXTENSION_TAGS = (
-    "_ABBR", "_DATE", "_FAM_CROP", "_FREL", "_KIND", "_LIVING", "_MILT", "_MREL", "_PATR", "_PLAC",
+    "_ABBR", "_DATE", "_FAMCROP", "_FREL", "_KIND", "_LIVING", "_MILT", "_MREL", "_PATR", "_PLAC",
     "_PRIM", "_RUFNAME", "_SEPR", "_SOUR", "_STAT", "_TYPE", "_URL", "_VALUE",
 )  # fmt: skip
 

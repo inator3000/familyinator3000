@@ -119,7 +119,7 @@ class MediaMapper(MapperBase):
                     ref.crop = (values["TOP"], values["LEFT"], values["HEIGHT"], values["WIDTH"])  # type: ignore[assignment]
                 else:
                     self.keep(ref, child, where)
-            elif child.tag == "_FAM_CROP":
+            elif child.tag == "_FAMCROP":
                 ref.portrait = _portrait(child.value)
                 if ref.portrait is None:
                     self.keep(ref, child, where)

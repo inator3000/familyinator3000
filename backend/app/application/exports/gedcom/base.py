@@ -414,7 +414,7 @@ class ExporterBase:
             if target is primary:
                 obje.add(target.prim_tag, "Y")
                 if target.portrait is not None:
-                    obje.add("_FAM_CROP", " ".join(map(str, target.portrait)))
+                    obje.add("_FAMCROP", " ".join(map(str, target.portrait)))
             if isinstance(target.kept, dict):
                 data = target.kept.get("data") or {}
                 if data.get("orig", {}).get("titl") and target.title is None:
