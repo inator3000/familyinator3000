@@ -395,3 +395,29 @@ async def test_another_archive_cannot_see_or_place_the_photo(owner, api_database
     status, answer = await upload_to(stranger, entry, "portrait.jpg", photo())
     assert (status, answer["detail"]["code"]) == (404, "missing_media.not_found")
     assert await shown(owner) == NOBODY
+
+
+@pytest.mark.parametrize("repeat", [True, False])
+async def test_retry_of_an_assigned_file_needs_a_choice(owner, api_database, stores, repeat):
+    text = lines(
+        "0 @I1@ INDI", "1 NAME Adam", "1 OBJE", "2 FILE " + ADAM,
+        "0 @I2@ INDI", "1 NAME Eva", "1 OBJE", "2 FILE " + EVA,
+    )  # fmt: skip
+    await imported(owner, api_database, stores, text.encode())
+    eva = next(item for item in (await missing(owner))["items"] if item["path"] == EVA)
+    data = photo()
+    assert (await upload_to(owner, eva["id"], "portrait.jpg", data))[0] == 200
+    reply = await attach(owner, "portrait.jpg", data if repeat else photo(240, 320))
+    if repeat:
+        assert reply["undecided"] == ["portrait.jpg"]
+        assert not (await shown(owner))["Adam"]
+        assert set(await choices(owner)) == {ADAM}
+        (waiting,) = (await undecided(owner))["photos"]
+        await owner.ok(
+            "POST",
+            f"/api/missing-media/undecided/{waiting['id']}",
+            {"entry_ids": [(await choices(owner))[ADAM]["entry_id"]]},
+        )
+    else:
+        assert reply["attached"] == 1
+    assert (await shown(owner))["Adam"]

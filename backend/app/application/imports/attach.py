@@ -506,6 +506,28 @@ async def _attach(
     return result
 
 
+async def _assigned_elsewhere(
+    db: AsyncSession, workspace_id: UUID, entry: Entry, data: bytes
+) -> bool:
+    """A loose file may be a retry of an earlier choice, even in another import."""
+
+    rows = await db.scalars(
+        select(GedcomRecord.data)
+        .join(Media, Media.id == GedcomRecord.record_id)
+        .where(
+            GedcomRecord.workspace_id == workspace_id,
+            GedcomRecord.kind == "media",
+            Media.workspace_id == workspace_id,
+            Media.sha256 == decode.sha256(data),
+        )
+    )
+    return any(
+        packages.file_key(path) == entry.name and packages.path_key(path) != entry.path_key
+        for row in rows
+        if (path := (row or {}).get("path"))
+    )
+
+
 async def attach_file(
     name: str | None,
     data: bytes,
@@ -531,8 +553,11 @@ async def attach_file(
         entries = [entry for entry in waiting if key and entry.name == key]
         if not entries:
             return Attached(unmatched=[name or ""]).out()
-        if len({entry.path_key for entry in entries}) > 1:
+        if len({entry.path_key for entry in entries}) > 1 or await _assigned_elsewhere(
+            db, workspace.workspace_id, entries[0], data
+        ):
             entries = []
+        await close_clean_read_transaction(db)
     done = await _attach(
         [(entries, name or "file", data)], workspace, db, uow_factory, store_, limits
     )
