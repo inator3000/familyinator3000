@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application import errors
 from app.application.archive import edits, store
 from app.domain import duplicates
+from app.domain.gedcom.mapping import joined_lines
 from app.domain.graph import ChildLink, FamilyGraph, FamilyNode
 from db.models import (
     Citation,
@@ -669,13 +670,28 @@ class Merger:
 
     # the rest -----------------------------------------------------------------
 
+    @staticmethod
+    def _join_child_lines(target: GedcomRecord, other: GedcomRecord) -> None:
+        """One FAMC per child and family. Keep the survivor's pedigree hints and
+        combine extensions only within each file's pointer namespace."""
+        data, source = target.data or {}, other.data or {}
+        own = str(target.import_id)
+        groups = dict(data.get("merged_ext", {}))
+        groups[own] = data.get("ext", [])
+        for scope, lines in {
+            **source.get("merged_ext", {}),
+            str(other.import_id): source.get("ext", []),
+        }.items():
+            if lines:
+                groups[scope] = joined_lines(groups.get(scope, []), lines)
+        target.data = {**data, "ext": groups.pop(own), "merged_ext": groups}
+
     async def carry_kept(self, kind: str, old: UUID, new: UUID) -> None:
         """The GEDCOM lines kept on ``old`` (``gedcom_records``) pass to ``new``, so the
         export still writes them, each row with the import its pointers read in. ``old``'s
         row joins ``new``'s beside its own (``part_id = old``): it never becomes ``new``'s
         own row, so ``new`` never reads as made by ``old``'s import (a cancel or an undo of
-        that import leaves it). A child link's row follows the link, unless ``new`` has its
-        own for that family (the link was one)."""
+        that import leaves it). Child links either follow or join an existing link."""
 
         rows = list(
             (
@@ -688,11 +704,11 @@ class Merger:
                 )
             ).scalars()
         )
-        held = {(row.kind, row.record_id, row.part_id) for row in rows}
+        held = {(row.kind, row.record_id, row.part_id): row for row in rows}
         held |= {
-            (row_kind, record_id, part_id)
-            for row_kind, record_id, part_id in await self.db.execute(
-                select(GedcomRecord.kind, GedcomRecord.record_id, GedcomRecord.part_id).where(
+            (row.kind, row.record_id, row.part_id): row
+            for row in await self.db.scalars(
+                select(GedcomRecord).where(
                     GedcomRecord.workspace_id == self.workspace_id,
                     GedcomRecord.kind.in_((kind, "child")),
                     or_(GedcomRecord.record_id == new, GedcomRecord.part_id == new),
@@ -711,8 +727,10 @@ class Merger:
             else:
                 continue
             if key in held:
+                if row.kind == "child":
+                    self._join_child_lines(held[key], row)
                 continue
-            held.add(key)
+            held[key] = row
             row.record_id, row.part_id = key[1], key[2]
         await self.db.flush()
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from app.application.archive.places import record_day
 from app.application.archive.store import event_date
 from app.application.exports.gedcom.base import ExporterBase
@@ -99,6 +101,9 @@ class RecordWriter(ExporterBase):
             famc, ("child", link.family_id, link.child_id), "_SOUR" if self.v7 else "SOUR"
         )
         self.keep(famc, kept, "FAMC")
+        if kept and kept.data:
+            for scope, lines in kept.data.get("merged_ext", {}).items():
+                self.keep(famc, {"import_id": UUID(scope), "data": {"ext": lines}}, "FAMC")
 
     def _pedigree_phrase(self, relation: str, kept: GedcomRecord | None) -> str | None:
         """The file's own words for the relation, while it is still the one they said."""

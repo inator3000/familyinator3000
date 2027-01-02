@@ -6,6 +6,10 @@
 
 **What you will notice**
 
+- Dropping an already assigned photo again asks before giving it to someone else with a missing file of the same name.
+- Twins who share a birth event now have separate dates and Close family reminders.
+- GEDCOM imports respect the archive's media limit. Import history reports skipped files, including photos that would need a choice.
+- Merging duplicate children keeps both sets of extra child-link lines in GEDCOM exports.
 - Exporting and importing a family tree keeps the face you chose for each portrait, even if you add the photo later.
 - Before a ZIP download, the export dialog lists unavailable originals even with «Keep photo locations» on. The ZIP comment reports files that became unavailable during export too.
 - Switching archives or signing in again stops queued uploads with a warning. The document picker now lists plain text, and the upload hints no longer promise a fixed size limit.

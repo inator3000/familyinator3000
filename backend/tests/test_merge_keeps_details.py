@@ -145,3 +145,51 @@ async def test_an_undone_import_leaves_no_file(owner, api_database, stores):
     await owner.ok("POST", f"/api/imports/{job['id']}/undo")
     await run_worker(api_database, stores[1], stores[0])
     assert files() == []
+
+
+@pytest.mark.parametrize("version", ["5.5.1", "7.0"])
+async def test_child_merge_keeps_each_distinct_famc_extension(owner, api_database, stores, version):
+    from tests.gedcom_roundtrip import export
+
+    data = lines(
+        "0 @P@ INDI", "1 NAME Parent", "1 FAMS @F@",
+        "0 @A@ INDI", "1 NAME Adam", "1 FAMC @F@", "2 _LINKNOTE original", "2 _SAME yes",
+        "0 @B@ INDI", "1 NAME Ben", "1 FAMC @F@", "2 _LINKNOTE duplicate", "2 _SAME yes",
+        "0 @C@ INDI", "1 NAME Charles", "1 FAMC @F@", "2 _LINKNOTE third",
+        "0 @F@ FAM", "1 HUSB @P@", "1 CHIL @A@", "1 CHIL @B@", "1 CHIL @C@",
+    )  # fmt: skip
+    await imported(owner, api_database, stores, data.encode())
+    people = {p["given"]: p["id"] for p in (await owner.ok("GET", "/api/people"))["items"]}
+    await _merge(owner, people["Adam"], people["Ben"])
+    await _merge(owner, people["Ben"], people["Charles"])
+    text = (await export(owner, version)).decode().splitlines()
+    assert sorted(row for row in text if row.startswith("2 _LINKNOTE")) == [
+        "2 _LINKNOTE duplicate",
+        "2 _LINKNOTE original",
+        "2 _LINKNOTE third",
+    ]
+    assert text.count("2 _SAME yes") == 1
+
+
+async def test_joining_families_resolves_famc_pointers_in_each_original_file(
+    owner, api_database, stores
+):
+    from tests.gedcom_roundtrip import export
+
+    for suffix in ("One", "Two"):
+        data = lines(
+            "0 @P@ INDI", "1 NAME Father" + suffix, "1 FAMS @F@",
+            "0 @M@ INDI", "1 NAME Mother" + suffix, "1 FAMS @F@",
+            "0 @A@ INDI", "1 NAME Child" + suffix, "1 FAMC @F@", "2 PEDI adopted",
+            "2 _WITNESS @W@", "3 _FROM " + suffix,
+            "0 @W@ INDI", "1 NAME Witness" + suffix,
+            "0 @F@ FAM", "1 HUSB @P@", "1 WIFE @M@", "1 CHIL @A@",
+        )  # fmt: skip
+        await imported(owner, api_database, stores, data.encode())
+    people = {p["given"]: p["id"] for p in (await owner.ok("GET", "/api/people"))["items"]}
+    for who in ("Child", "Father", "Mother"):
+        await _merge(owner, people[who + "One"], people[who + "Two"])
+    text = (await export(owner, "5.5.1")).decode().splitlines()
+    for suffix in ("One", "Two"):
+        witness = text[text.index("1 NAME Witness" + suffix) - 1].split()[1]
+        assert text[text.index("3 _FROM " + suffix) - 1] == "2 _WITNESS " + witness
