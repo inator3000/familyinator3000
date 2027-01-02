@@ -50,7 +50,7 @@ class Snapshot:
     citations: dict[tuple, list[Citation]]
     media: list[Media]
     links: dict[tuple, list[MediaLink]]
-    portrait_links: set[UUID]
+    portrait_links: dict[UUID, tuple[float, float, float, float]]
     missing: list[MissingMedia]
     kept: dict[tuple[str, UUID, UUID], GedcomRecord]
     records: list[GedcomRecord]
@@ -96,7 +96,10 @@ async def load(db: AsyncSession, workspace_id: UUID) -> Snapshot:
     links: dict[tuple, list[MediaLink]] = defaultdict(list)
     for row in await _all(db, MediaLink, workspace_id, MediaLink.position, MediaLink.id):
         links[_linked(row)].append(row)
-    portrait_links = {row.link_id for row in await _all(db, Portrait, workspace_id, Portrait.id)}
+    portrait_links = {
+        row.link_id: (row.crop_x, row.crop_y, row.crop_w, row.crop_h)
+        for row in await _all(db, Portrait, workspace_id, Portrait.id)
+    }
     kept: dict[tuple[str, UUID, UUID], GedcomRecord] = {}
     merged_kept: dict[tuple[str, UUID], list[GedcomRecord]] = {}
     records = []

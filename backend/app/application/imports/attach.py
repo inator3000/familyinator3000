@@ -80,6 +80,7 @@ class Square:
 
     id: UUID
     crop: tuple | None
+    portrait: tuple | None
     box: decode.Box
 
 
@@ -187,13 +188,13 @@ def cut_squares(
         for link in entry.links:
             if link.get("target") != "person" or not link.get("primary"):
                 continue
-            crop = media_items.ref_of(link).crop
+            ref = media_items.ref_of(link)
             try:
-                cut = media_items.portrait(data, crop, size)  # type: ignore[arg-type]
+                cut = media_items.portrait(data, ref, size)  # type: ignore[arg-type]
             except ApplicationError, OSError, ValueError:
                 continue
             if cut is not None:
-                square = Square(uuid7(), crop, cut[0])
+                square = Square(uuid7(), ref.crop, ref.portrait, cut[0])
                 squares.append(square)
                 files[square.id] = {Variant.PORTRAIT: cut[1]}
     return squares, files
@@ -318,7 +319,14 @@ async def link_entries(
                     data=kept,
                 )
             )
-        square = next((square for square in left if square.crop == ref.crop), None)
+        square = next(
+            (
+                square
+                for square in left
+                if square.crop == ref.crop and square.portrait == ref.portrait
+            ),
+            None,
+        )
         if target != "person" or not ref.primary or square is None:
             continue
         # A portrait chosen since, or cut from another main photo, stays.

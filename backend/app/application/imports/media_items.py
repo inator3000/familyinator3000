@@ -9,6 +9,7 @@ its record and links said (``missing_facts``, ``missing_link``), so ``record_of`
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -123,6 +124,7 @@ def _joined(first: MediaRef, other: MediaRef) -> MediaRef:
         key=first.key,
         crop=first.crop if first.crop is not None else other.crop,
         primary=first.primary or other.primary,
+        portrait=first.portrait or other.portrait,
     )
 
 
@@ -186,13 +188,19 @@ def _portrait_box(crop: tuple | None, size: tuple[int, int]) -> decode.Box:
     return decode.Box(x / width, y / height, side / width, side / height)
 
 
-def portrait(
-    data: bytes, crop: tuple | None, size: tuple[int, int]
-) -> tuple[decode.Box, bytes] | None:
-    """The square cut for a person whose main photo this is: around the marked area, else
+def portrait(data: bytes, ref: MediaRef, size: tuple[int, int]) -> tuple[decode.Box, bytes] | None:
+    """The square cut for a person whose main photo this is: as chosen, else around
+    the marked area, else
     the middle of the photo. ``None`` when the area is too small. Raises what decoding does."""
 
-    box = _portrait_box(crop, size)
+    if ref.portrait:
+        chosen = decode.Box(*ref.portrait)
+        across, down = chosen.w * size[0], chosen.h * size[1]
+        if min(across, down) >= MIN_PORTRAIT and math.isclose(
+            across, down, rel_tol=0.01, abs_tol=2.0
+        ):
+            return chosen, decode.portrait(data, chosen)
+    box = _portrait_box(ref.crop, size)
     if box.w * size[0] < MIN_PORTRAIT:
         return None
     return box, decode.portrait(data, box)
@@ -238,6 +246,8 @@ def missing_link(ref: MediaRef, target: str, target_id: UUID) -> dict:
         link["crop"] = list(ref.crop)
     if ref.primary:
         link["primary"] = True
+        if ref.portrait:
+            link["portrait"] = list(ref.portrait)
     if ref.ext or ref.orig:
         link["data"] = ref.data()
     return link
@@ -291,6 +301,7 @@ def ref_of(link: dict) -> MediaRef:
         orig=kept.get("orig") or {},
         crop=tuple(crop) if crop else None,
         primary=bool(link.get("primary")),
+        portrait=tuple(link["portrait"]) if link.get("portrait") else None,
     )
 
 

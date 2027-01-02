@@ -119,6 +119,10 @@ class MediaMapper(MapperBase):
                     ref.crop = (values["TOP"], values["LEFT"], values["HEIGHT"], values["WIDTH"])  # type: ignore[assignment]
                 else:
                     self.keep(ref, child, where)
+            elif child.tag == "_FAM_CROP":
+                ref.portrait = _portrait(child.value)
+                if ref.portrait is None:
+                    self.keep(ref, child, where)
             elif child.tag in ("_PRIM", "_PRIMARY"):
                 ref.primary = (child.value or "").upper().startswith("Y")
                 ref.orig["prim"] = child.tag
@@ -151,6 +155,18 @@ def _number(text: str | None) -> float | None:
     except ValueError:
         return None
     return value if value >= 0 and value < 1e9 else None
+
+
+def _portrait(text: str | None) -> tuple[float, float, float, float] | None:
+    parts = (text or "").split()
+    if len(parts) != 4:
+        return None
+    x, y, w, h = map(_number, parts)
+    if x is None or y is None or not w or not h:
+        return None
+    if w > 1 or h > 1 or x + w > 1.000001 or y + h > 1.000001:
+        return None
+    return x, y, w, h
 
 
 def _position(text: str | None) -> tuple[float, float, float, float] | None:

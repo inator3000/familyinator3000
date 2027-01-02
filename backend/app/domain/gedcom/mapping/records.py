@@ -260,6 +260,8 @@ class MediaRef(Kept):
     # The rectangle in pixels: top, left, height, width (GEDCOM 7 CROP).
     crop: tuple[float, float, float, float] | None = None
     primary: bool = False
+    # Separate from the marked area: x, y, width, height in upright image fractions.
+    portrait: tuple[float, float, float, float] | None = None
 
 
 @dataclass(slots=True)

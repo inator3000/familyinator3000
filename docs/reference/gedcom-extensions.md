@@ -26,6 +26,7 @@ See [Export](../guides/export) and [Import a GEDCOM file](../guides/import-gedco
 | [`_MREL`](#_mrel) | `INDI.FAMC` | The child's relationship to the second partner |
 | [`_PATR`](#_patr) | `NAME`, `NAME.TRAN` | The patronymic |
 | [`_PLAC`](#_plac) | media `OBJE` | Where the photo or document was created |
+| [`_FAM_CROP`](#_fam_crop) | a person’s `OBJE` link | The portrait square |
 | [`_PRIM`](#_prim) | a person's `OBJE` link | The portrait |
 | [`_RUFNAME`](#_rufname) | `NAME`, `NAME.TRAN` | The name the person goes by |
 | [`_SEPR`](#_sepr) | `FAM` | Separation of the partners |
@@ -70,6 +71,12 @@ has no standard GEDCOM tag.
 ## _PLAC {#_plac}
 Under a media `OBJE` record: where the photo or document was created, as a
 `PLAC` structure.
+
+## _FAM_CROP {#_fam_crop}
+On the primary photo link in either GEDCOM version: four space-separated numbers
+(left, top, width, height), as fractions of the upright photo. This square is
+independent of the marked area (`CROP` or `_CROP`). Without a usable square,
+Familyinator cuts a portrait around the marked area or uses its default framing.
 
 ## _PRIM {#_prim}
 Under a person's `OBJE` link: `Y` marks the photo used as the person's

@@ -84,6 +84,7 @@ class _Target:
     xref: str
     crop: tuple[int, int, int, int] | None = None
     primary: bool = False
+    portrait: tuple[float, float, float, float] | None = None
     title: str | None = None
     prim_tag: str = "_PRIM"
     kept: GedcomRecord | dict | None = None
@@ -193,6 +194,7 @@ class ExporterBase:
                         xref=xref,
                         crop=tuple(round(value) for value in crop) if crop else None,  # type: ignore[arg-type]
                         primary=bool(link.get("primary")),
+                        portrait=link.get("portrait"),
                         prim_tag=((link.get("data") or {}).get("orig") or {}).get("prim")
                         or "_PRIM",
                         kept={"data": link.get("data"), "import_id": item.import_id},
@@ -390,6 +392,7 @@ class ExporterBase:
                     xref=self.xref("media", media.id),
                     crop=crop,
                     primary=link.id in self.snapshot.portrait_links,
+                    portrait=self.snapshot.portrait_links.get(link.id),
                     title=orig.get("titl"),
                     prim_tag=orig.get("prim") or "_PRIM",
                     kept=kept,
@@ -410,6 +413,8 @@ class ExporterBase:
             obje.put("TITL", target.title)
             if target is primary:
                 obje.add(target.prim_tag, "Y")
+                if target.portrait is not None:
+                    obje.add("_FAM_CROP", " ".join(map(str, target.portrait)))
             if isinstance(target.kept, dict):
                 data = target.kept.get("data") or {}
                 if data.get("orig", {}).get("titl") and target.title is None:

@@ -1241,7 +1241,7 @@ class Writer:
             if data is None:
                 continue
             try:
-                cut = await anyio.to_thread.run_sync(media_items.portrait, data, ref.crop, size)
+                cut = await anyio.to_thread.run_sync(media_items.portrait, data, ref, size)
             except ApplicationError, OSError, ValueError:
                 self.archive.report.warn("portrait_failed", xref)
                 continue

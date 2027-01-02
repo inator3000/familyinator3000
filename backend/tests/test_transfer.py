@@ -1,0 +1,55 @@
+"""Transfer media and people between independent archives through the public API."""
+
+import io
+
+import pytest
+from PIL import Image
+
+from tests.family_support import member, name
+from tests.gedcom_roundtrip import export
+from tests.gedcom_support import imported
+from tests.media_support import download, upload
+from tests.test_missing_media import attach
+
+pytestmark = pytest.mark.asyncio
+
+
+@pytest.mark.parametrize("version", ["7.0", "5.5.1"])
+@pytest.mark.parametrize("later", [False, True])
+async def test_portrait_keeps_its_own_square(owner, api_database, stores, version, later):
+    person = await owner.person(name("Ada", "Sample"))
+    img = Image.new("RGB", (600, 200), "blue")
+    img.paste("red", (0, 0, 200, 200))
+    buffer = io.BytesIO()
+    img.save(buffer, "PNG")
+    status, media = await upload(owner, buffer.getvalue(), "group.png", kind="photo")
+    assert status == 201
+    area = {"x": 0.5, "y": 0, "w": 0.5, "h": 1}
+    await owner.ok(
+        "POST", f"/api/media/{media['id']}/links", {"person_id": person["id"], "region": area}
+    )
+    crop = {"x": 0.01, "y": 0.05, "w": 0.3, "h": 0.9}
+    await owner.ok(
+        "PUT", f"/api/people/{person['id']}/portrait", {"media_id": media["id"], "crop": crop}
+    )
+
+    data = await export(owner, version, with_media=not later)
+    if later:
+        interim = await member(api_database, "interim")
+        assert (await imported(interim, api_database, stores, data))["status"] == "done"
+        data = await export(interim, version, with_media=True)
+    other = await member(api_database, "copy")
+    done = await imported(other, api_database, stores, data, "export.zip")
+    assert done["status"] == "done"
+    if later:
+        assert (await attach(other, "group.png", buffer.getvalue()))["attached"] == 1
+    (item,) = (await other.ok("GET", "/api/people"))["items"]
+    page = await other.ok("GET", f"/api/people/{item['id']}")
+    status, _, body = await download(other, page["portrait_url"])
+    assert status == 200
+    square = Image.open(io.BytesIO(body)).convert("RGB")
+    red, _, blue = square.getpixel((square.width // 2, square.height // 2))
+    assert red > blue
+    assert page["portrait"]["crop"] == crop
+    photo = await other.ok("GET", f"/api/media/{page['portrait']['media_id']}")
+    assert photo["links"][0]["region"] == area
