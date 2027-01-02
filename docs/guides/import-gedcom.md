@@ -87,6 +87,11 @@ the photo in **Photos** without a link. This also applies to photos in the ZIP
 file of an import. Until you choose, the photo is in **Photos**, linked to
 nobody.
 
+If you drop the same loose photo again after choosing `One/portrait.jpg`,
+you'll still be asked before it goes to `Two/portrait.jpg`, even if that's
+the only path left. A different photo with that name can still match the
+remaining path automatically.
+
 ## During an import
 
 The archive is read-only until the import is complete. Every page shows
@@ -94,6 +99,11 @@ The archive is read-only until the import is complete. Every page shows
 and editing is disabled. You can still view data, change your own settings
 and use the import controls. Only one import can run in an archive at a
 time.
+
+Photos awaiting a choice count towards the archive's media limit too. If
+the archive fills up, the import continues without the excess files.
+**Import history** shows how many were skipped and up to five file names.
+The missing files list marks matching paths that reached the limit.
 
 ## Undo an import
 
